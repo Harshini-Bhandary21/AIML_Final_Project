@@ -1,0 +1,12 @@
+# publish only the app and the original pipeline code
+/*
+!/app/
+!/crop_yield/
+!/.gitignore
+!/README.md
+/crop_yield/*
+!/crop_yield/src/
+!/crop_yield/README.md
+__pycache__/
+*.pyc
+.DS_Store

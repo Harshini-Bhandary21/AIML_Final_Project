@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens: paddy green + harvest gold. Red / Amber / Green are reserved for RISK only. */
+@theme {
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --color-bg: var(--bg); --color-tint: var(--tint); --color-card: var(--card); --color-ink: var(--ink); --color-muted: var(--muted);
+  --color-rule: var(--rule); --color-accent: var(--accent); --color-accent-d: var(--accent-d); --color-accent-s: var(--accent-s);
+  --color-gold: var(--gold); --color-gold-s: var(--gold-s);
+  --color-risk-red: var(--red); --color-risk-amber: var(--amber); --color-risk-green: var(--green);
+  --color-red-s: var(--red-s); --color-amber-s: var(--amber-s); --color-green-s: var(--green-s);
+  --radius-card: 16px;
+  --shadow-card: 0 1px 2px rgb(15 29 23 / .04), 0 4px 16px rgb(15 29 23 / .05);
+}
+:root {
+  --bg: #ffffff; --tint: #f5f9f7; --card: #ffffff; --ink: #0f1d17; --muted: #5d6b65; --rule: #e4ebe7;
+  --accent: #0f7a55; --accent-d: #0a5a3f; --accent-s: #e5f4ec; --gold: #e2a72e; --gold-s: #fdf6e6;
+  --red: #d9473f; --amber: #f0a92c; --green: #2f9a5e; --red-s: #fff3f2; --amber-s: #fff8ea; --green-s: #eef8f2;
+  --chart-grid: #eef2f0; color-scheme: light;
+}
+.dark {
+  --bg: #0c1511; --tint: #111d18; --card: #14211b; --ink: #e8f1ec; --muted: #9ab0a5; --rule: #243a31;
+  --accent: #34c38a; --accent-d: #5fd6a5; --accent-s: #173a2c; --gold: #f0bb48; --gold-s: #3a2d10;
+  --red: #ef6b63; --amber: #f5b94a; --green: #4cc07f; --red-s: #3a1a18; --amber-s: #3a2c10; --green-s: #14301f;
+  --chart-grid: #223a30; color-scheme: dark;
+}
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15.5px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -.02em; line-height: 1.15; color: var(--ink); }
+.num { font-variant-numeric: tabular-nums; }
+::selection { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+.skeleton { background: linear-gradient(90deg, var(--tint) 25%, var(--rule) 50%, var(--tint) 75%); background-size: 200% 100%; animation: sk 1.3s infinite; border-radius: 10px; }
+@keyframes sk { to { background-position: -200% 0; } }
+.katex { font-size: 1.05em; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+input[type=range] { accent-color: var(--accent); }
+table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.t th { text-align: left; font-weight: 600; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; background: var(--tint); position: sticky; top: 0; }
+table.t td { padding: 7px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+table.t tr:hover td { background: var(--tint); }

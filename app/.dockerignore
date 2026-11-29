@@ -1,0 +1,12 @@
+.venv
+web/node_modules
+web/dist
+data/_cache
+data/_extract.log
+__pycache__
+*.pyc
+tests
+deliverables
+notebooks
+scripts
+.github

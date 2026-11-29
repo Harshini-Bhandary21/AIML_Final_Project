@@ -1,0 +1,10 @@
+# Free Spaces sleep when idle: ping the app every 30 minutes so a demo does not start cold.
+name: keep-warm
+on:
+  schedule: [{ cron: '*/30 * * * *' }]
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 60 "${{ vars.APP_URL }}/health" || true
