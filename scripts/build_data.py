@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 APP = Path(__file__).resolve().parents[1]
-OLD = APP.parent / "crop_yield"
+OLD = APP / "pipeline"        # outputs of the data pipeline (see pipeline/README.md)
 DATA = APP / "data"
 sys.path.insert(0, str(APP))
 

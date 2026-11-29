@@ -1,12 +1,16 @@
-# publish only the app and the original pipeline code
-/*
-!/app/
-!/crop_yield/
-!/.gitignore
-!/README.md
-/crop_yield/*
-!/crop_yield/src/
-!/crop_yield/README.md
+.venv/
 __pycache__/
 *.pyc
+node_modules/
+web/dist/
+data/_cache/
+data/_extract.log
+deliverables/screens/
 .DS_Store
+# pipeline: commit the code, not the data
+pipeline/.venv/
+pipeline/data/
+pipeline/website/
+pipeline/notebooks/
+pipeline/outputs/*
+!pipeline/outputs/final_model_v2.json

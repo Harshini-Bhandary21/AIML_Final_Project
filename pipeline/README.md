@@ -1,12 +1,17 @@
-# Stage-Stress Crop-Failure Early Warning for Indian Districts (kharif rice)
+# Data pipeline
 
-AIML (2304322T) project. Base paper: Thulasi et al., *Machine Learning Framework for Crop Yield Prediction under
-Climate Variability*, IEEE ETAACT 2026 (DOI 10.1109/ETAACT69135.2026.11541517).
+Builds the dataset, features and champion-model settings that the web app ships with (`../data/`).
+Run it from this folder. It needs about 1 GB of raw IMD weather data, which is not in the repo.
+Base paper: Thulasi et al., *Machine Learning Framework for Crop Yield Prediction under Climate Variability*,
+IEEE ETAACT 2026 (DOI 10.1109/ETAACT69135.2026.11541517).
+
+Pipeline outputs are not committed (`data/`, `outputs/`). After running it, build the app data with
+`scripts/extract_recent_weather.py` and `scripts/build_data.py` from the repo root.
 
 ## Run
 
 ```bash
-python3 -m venv .venv && ./.venv/bin/pip install imdlib pandas numpy xarray xlrd scikit-learn xgboost matplotlib scipy shapely mlxtend reportlab lightgbm optuna imbalanced-learn
+python3 -m venv .venv && ./.venv/bin/pip install imdlib pandas numpy xarray xlrd scikit-learn xgboost matplotlib scipy shapely mlxtend lightgbm optuna imbalanced-learn
 # put the ICRISAT Mendeley file (DOI 10.17632/ywp3y5j9vv.1) under data/raw/icrisat/<any folder>/*.xls
 ./.venv/bin/python src/00_download.py          # IMD daily rain/tmax/tmin 1990-2015 + district boundaries
 ./.venv/bin/python src/01_build_yield_table.py # yield, past-only trend, anomaly, failure label
@@ -24,9 +29,6 @@ python3 -m venv .venv && ./.venv/bin/pip install imdlib pandas numpy xarray xlrd
 ./.venv/bin/python src/05e_final_v2.py         # round 2: final 5-seed test, bootstrap CIs, 2016-2022 holdout
 ./.venv/bin/python src/05f_notes.py            # round 2: outputs/IMPROVEMENT_NOTES.md
 ./.venv/bin/python src/08b_forecast_improved.py # improved model on 2016-2026; 2016-2022 scored on DES yields
-./.venv/bin/python src/07_report.py            # outputs/Results_Report.pdf
-./.venv/bin/python src/09_build_website.py     # website/data.js -> open website/index.html (works offline)
-./.venv/bin/python src/09b_add_improved.py     # adds the improved (round 1 + round 2) results to website/data.js
 ```
 
 ## Data

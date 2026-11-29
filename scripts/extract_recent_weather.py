@@ -1,10 +1,10 @@
-"""One-time LOCAL step (run with the OLD project's venv: it needs imdlib + shapely + xarray).
+"""One-time LOCAL step (run with the pipeline venv: it needs imdlib + shapely + xarray).
 
 Extracts daily district weather for 2016-2026 from the raw IMD grids, using exactly the same grid->district matching
-as the training data (crop_yield/src/02_district_weather.py), and writes a small intermediate file that
+as the training data (pipeline/src/02_district_weather.py), and writes a small intermediate file that
 `build_data.py` merges with the 1990-2015 series.  Raw grids (1 GB) never leave this machine.
 
-Run:  ../crop_yield/.venv/bin/python scripts/extract_recent_weather.py
+Run:  pipeline/.venv/bin/python scripts/extract_recent_weather.py
 """
 import importlib.util
 import sys
@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 APP = Path(__file__).resolve().parents[1]
-OLD = APP.parent / "crop_yield"
+OLD = APP / "pipeline"
 SRC = OLD / "src"
 CACHE = APP / "data" / "_cache"
 CACHE.mkdir(parents=True, exist_ok=True)

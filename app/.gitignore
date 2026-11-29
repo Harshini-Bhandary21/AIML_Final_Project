@@ -1,9 +1,0 @@
-.venv/
-__pycache__/
-*.pyc
-node_modules/
-web/dist/
-data/_cache/
-data/_extract.log
-deliverables/screens/
-.DS_Store
