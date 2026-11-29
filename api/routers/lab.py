@@ -41,7 +41,10 @@ def clean_params(model: str, params: dict) -> dict:
         if spec["type"] == "cat":
             v = v if v in spec["choices"] else spec["default"]
         else:
-            v = float(np.clip(float(v), spec["min"], spec["max"]))
+            try:
+                v = float(np.clip(float(v), spec["min"], spec["max"]))
+            except (TypeError, ValueError):
+                raise HTTPException(422, f"Parameter {spec['name']} must be a number.")
             v = int(round(v)) if spec["type"] == "int" else v
         out[spec["name"]] = v
     return out
@@ -241,13 +244,38 @@ def get_run(rid: str) -> dict:
 @router.get("/runs")
 def runs(task: str | None = None):
     champion_run()
-    out = [r["summary"] for r in manager.runs.values() if not r["id"].startswith("_")]
+    out = [r["summary"] for r in list(manager.runs.values()) if r.get("summary") and not r["id"].startswith("_")]
     return {"runs": [r for r in out if task is None or r["task"] == task]}
 
 
 @router.get("/runs/{rid}")
 def run_detail(rid: str):
     return get_run(rid)["summary"]
+
+
+# ---------------------------------------------------------------------------------------- preset models
+PRESETS = {"clf": ["logreg", "nb", "knn_clf", "dt_clf", "rf_clf", "et_clf", "gb_clf", "xgb_clf", "lgb_clf", "mlp_clf"],
+           "reg": ["linreg", "ridge", "lasso", "knn_reg", "dt_reg", "rf_reg", "gb_reg", "xgb_reg", "lgb_reg", "mlp_reg"]}
+
+
+def seed_presets() -> None:
+    """Train the standard algorithms once in the background (default settings, years <= 2015), so Compare and Graphs
+    show every algorithm without any clicks. Same settings as the 'Train all' button, so those clicks come from cache."""
+    import traceback
+    for task, keys in PRESETS.items():
+        for key in keys:
+            try:
+                cfg = T.TrainConfig(task=task, model=key, params=clean_params(key, {}), feature_groups=[], tuner="none", budget=12, balance="none", train_end=2015, seed=42)
+                h = manager.hash(dict(cfg.__dict__))
+                if h in manager.cache:
+                    continue
+                res = T.run_training(cfg)
+                res.update({"name": "Preset", "pinned": True, "id": "pending"})
+                res["summary"] = summarize(res)
+                rid = manager.add_run(res, h)
+                res["summary"]["id"] = rid
+            except Exception:
+                traceback.print_exc()
 
 
 # ---------------------------------------------------------------------------------------- algorithm graphs

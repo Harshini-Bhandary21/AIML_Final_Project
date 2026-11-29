@@ -6,6 +6,7 @@ model so Evaluate / Explain pages can use them; only the newest MAX_RUNS are kep
 from __future__ import annotations
 
 import hashlib
+import os
 import json
 import threading
 import time
@@ -17,7 +18,7 @@ from typing import Any, Callable
 
 from ml import config as C
 
-MAX_RUNS = 30
+MAX_RUNS = int(os.environ.get("MAX_RUNS", 60))      # raise for load tests; each run keeps its fitted model in memory
 TTL = 24 * 3600
 
 
@@ -60,8 +61,11 @@ class Manager:
             self.prune()
             if cfg_hash:
                 self.cache[cfg_hash] = rid
-            while len(self.runs) > MAX_RUNS:
-                old, _ = self.runs.popitem(last=False)
+            while len(self.runs) > MAX_RUNS:                         # evict the oldest run that is not pinned
+                old = next((r for r, v in self.runs.items() if not v.get("pinned")), None)
+                if old is None:
+                    break
+                self.runs.pop(old)
                 self.cache = {k: v for k, v in self.cache.items() if v != old}
         return rid
 

@@ -72,3 +72,7 @@ and the weak spots are reported, not hidden.
 **24. What would you do next?** Retrain as 2023+ yields are published; add satellite vegetation indices; add soil and flood data; quantify uncertainty (conformal prediction); calibrate per state.
 
 **25. Is the data real?** Yes: ICRISAT and DES yields, IMD gridded weather, geoBoundaries shapes. Nothing is simulated. The 2026 weather is real IMD real-time data to 31 Oct 2026, but the 2026 *outcome* is unknown, so 2026 maps are forecasts.
+
+**26. Why do you use old data (1990 onwards) for a 2026 forecast?** Two parts. (1) *Weather is current:* daily IMD weather runs to 31 Oct 2026, and 2026 features are built from it. (2) *Yields lag by design:* district yields are published with a delay, so the latest labelled year is 2022. The long history is needed because failures are rare: 1,479 failures in 10,774 seasons, and only 287 in 2016–2022, too few to learn from alone. The model is tested on the newest labelled years (2016–2022), which it never saw. The drought index keeps a fixed 1990–2004 reference so no tested year leaks into it. The Home page compares 2026 with the recent 2006–2025 average, and says so.
+
+**27. Does "normal = 1990–2004" make 2026 look drier than it is?** It can, if the climate shifted, so for display the season story uses 2006–2025. The model's own features keep the fixed reference on purpose. Their purpose is a consistent ruler without leakage, not a claim about today's climate.

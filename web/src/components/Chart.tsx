@@ -31,7 +31,7 @@ export default function Chart({ option, height = 320, className = '', onClick, n
   }
   const axisTheme = (o: any) => {
     const p = palette()
-    const fix = (a: any) => (a ? (Array.isArray(a) ? a : [a]).map((x: any) => ({ axisLine: { lineStyle: { color: p.rule } }, axisLabel: { color: p.muted }, nameTextStyle: { color: p.muted }, splitLine: { lineStyle: { color: p.grid } }, ...x })) : a)
+    const fix = (a: any) => (a ? (Array.isArray(a) ? a : [a]).map((x: any) => ({ axisLine: { lineStyle: { color: p.rule } }, axisLabel: { color: x.type === 'category' ? p.ink : p.muted }, nameTextStyle: { color: p.muted }, splitLine: { lineStyle: { color: p.grid } }, ...x })) : a)
     const grid = o.grid && o.legend && !Array.isArray(o.grid) ? { ...o.grid, top: Math.max(o.grid.top ?? 0, 52) } : o.grid   // keep legends clear of axis titles
     return { ...o, grid, xAxis: fix(o.xAxis), yAxis: fix(o.yAxis), legend: o.legend ? { textStyle: { color: p.muted }, left: 'center', ...o.legend } : o.legend }
   }

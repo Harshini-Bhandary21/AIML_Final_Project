@@ -56,7 +56,7 @@ export default function Prepare() {
 function PCA() {
   const groups = ['pre_stage', 'early_stage', 'mid_stage', 'spei', 'z_scores', 'history']
   const [sel, setSel] = useState(['pre_stage', 'early_stage', 'mid_stage'])
-  const r = useApi<any>('/api/prep/pca', { groups: sel }, [sel.join()], 200)
+  const r = useApi<any>(sel.length ? '/api/prep/pca' : null, { groups: sel }, [sel.join()], 200)
   const p = palette(); const d = r.data
   const scree = d && { grid: { left: 50, right: 50, top: 30, bottom: 36 }, legend: { top: 0 }, tooltip: { trigger: 'axis' }, xAxis: { type: 'category', data: d.explained.map((_: number, i: number) => `PC${i + 1}`) },
     yAxis: [{ type: 'value', name: 'variance', axisLabel: { formatter: (v: number) => `${(v * 100).toFixed(0)}%` } }, { type: 'value', max: 1, axisLabel: { formatter: (v: number) => `${(v * 100).toFixed(0)}%` }, splitLine: { show: false } }],
@@ -66,7 +66,7 @@ function PCA() {
   return (
     <Card title="Dimensionality reduction — PCA" sub="Merges similar features into a few new ones, ordered by how much they explain.">
       <div className="mb-3 flex flex-wrap gap-2">{groups.map(g => <button key={g} onClick={() => setSel(sel.includes(g) ? sel.filter(x => x !== g) : [...sel, g])} className={`rounded-full border px-3 py-1 text-[13px] font-semibold ${sel.includes(g) ? 'border-accent bg-accent-s text-accent-d' : 'border-rule text-muted'}`}>{g}</button>)}</div>
-      {!d ? <Skeleton h={260} /> : <><div className="grid gap-4 lg:grid-cols-2"><Chart option={scree} height={280} name="pca-scree" /><Chart option={proj} height={280} name="pca-projection" /></div>
+      {r.error ? <p className="rounded-xl border border-rule p-4 text-[14px] text-muted">{r.error} Add another group.</p> : !sel.length ? <p className="rounded-xl border border-rule p-4 text-[14px] text-muted">Pick at least one group.</p> : !d ? <Skeleton h={260} /> : <><div className="grid gap-4 lg:grid-cols-2"><Chart option={scree} height={280} name="pca-scree" /><Chart option={proj} height={280} name="pca-projection" /></div>
         <div className="mt-3 grid gap-3 md:grid-cols-3">{Object.entries(d.loadings).map(([pc, l]: any) => <div key={pc} className="rounded-xl border border-rule p-3 text-[13px]"><b>{pc} top loadings</b>{l.map((x: any) => <div key={x.feature} className="flex justify-between"><span>{x.feature}</span><span className="num">{x.loading.toFixed(2)}</span></div>)}</div>)}</div>
         <Insight items={[`${d.n_features} features shrink to ${d.components_for_90pct} parts that hold 90% of the information. Many features say the same thing. Failed (red) and normal seasons overlap, so no simple straight cut separates them. That is why tree models are used.`]} /></>}
     </Card>

@@ -21,8 +21,9 @@ const MATH_KEYS: Record<Task, string[]> = {
 
 export default function TaskLab({ task }: { task: Task }) {
   const isClf = task === 'clf'
-  const [sp] = useSearchParams()                       // deep links: ?tab=graphs&run=run3
-  const [tab, setTab] = useState<'train' | 'graphs' | 'compare' | 'maths' | 'critique'>((sp.get('tab') as any) || 'train')
+  const [sp, setSp] = useSearchParams()                // deep links: ?tab=graphs&run=run3
+  const [tab, setTabState] = useState<'train' | 'graphs' | 'compare' | 'maths' | 'critique'>((sp.get('tab') as any) || 'train')
+  const setTab = (t: typeof tab) => { setTabState(t); setSp(p => { p.set('tab', t); return p }, { replace: true }) }
   const [sel, setSel] = useState<string>(sp.get('run') ?? (isClf ? 'champion' : ''))
   const [k, setK] = useState(0)
   const bump = () => setK(x => x + 1)
@@ -30,6 +31,9 @@ export default function TaskLab({ task }: { task: Task }) {
   const runs = useApi<any>(`/api/runs?task=${task}`, undefined, [k, task])
   const list: any[] = runs.data?.runs ?? []
   useEffect(() => { if (!sel && list.length) setSel(list[list.length - 1].id) }, [list.length])
+  // the standard models are pre-trained in the background after start-up: keep refreshing until they have all arrived
+  const trained = list.filter(r => r.id !== 'champion').length
+  useEffect(() => { if (trained >= 10) return; let n = 0; const h = setInterval(() => { if (++n > 25) clearInterval(h); else bump() }, 6000); return () => clearInterval(h) }, [trained >= 10])
   const goGraphs = (id: string) => { setSel(id); setTab('graphs') }
   return (
     <div className="space-y-6">
@@ -63,10 +67,11 @@ function Trainer({ task, models, onDone, goGraphs }: { task: Task; models: any; 
   useEffect(() => { setParams({}) }, [model])
   const p = palette()
   const val = (s: Spec) => params[s.name] ?? s.default
-  const train = async () => {
+  const train = async (o?: { model: string; params?: Record<string, any>; tuner?: string; budget?: number }) => {
+    if (o) { setModel(o.model); setParams(o.params ?? {}); setTuner(o.tuner ?? 'none') }
     setBusy(true); setLog([]); setTrials([]); setDone(null)
     try {
-      const j = await runJob('/api/train', { task, model, params, feature_groups: groups ?? [], tuner, budget, balance, train_end: trainEnd, name: name || undefined }, e => {
+      const j = await runJob('/api/train', { task, model: o?.model ?? model, params: o ? (o.params ?? {}) : params, feature_groups: groups ?? [], tuner: o?.tuner ?? tuner, budget: o?.budget ?? budget, balance, train_end: trainEnd, name: name || undefined }, e => {
         if (e.type === 'status') setLog(l => [...l, e.data.msg])
         if (e.type === 'trial') { setTrials(t => [...t, e.data]); setLog(l => [...l, `trial ${e.data.trial}: score ${e.data.score.toFixed(3)} (best ${e.data.best.toFixed(3)})`]) }
       })
@@ -80,6 +85,11 @@ function Trainer({ task, models, onDone, goGraphs }: { task: Task; models: any; 
     <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
       <Card title="Configuration" className="h-fit">
         <div className="space-y-4">
+          <div><span className="mb-1.5 block text-[12.5px] font-semibold text-muted">One-click start</span>
+            <div className="flex flex-wrap gap-1.5">{(isClf
+              ? [{ l: 'Champion settings', o: { model: 'rf_clf', params: { n_estimators: 300, min_samples_leaf: 10, max_features: 0.2 } } }, { l: 'XGBoost + Optuna', o: { model: 'xgb_clf', tuner: 'optuna', budget: 12 } }, { l: 'Logistic baseline', o: { model: 'logreg' } }]
+              : [{ l: 'Random forest', o: { model: 'rf_reg' } }, { l: 'XGBoost + Optuna', o: { model: 'xgb_reg', tuner: 'optuna', budget: 12 } }, { l: 'Ridge baseline', o: { model: 'ridge' } }]
+            ).map(x => <button key={x.l} disabled={busy} onClick={() => train(x.o)} className="lift rounded-full border border-accent/40 bg-accent-s px-3 py-1 text-[12.5px] font-semibold text-accent-d disabled:opacity-50">⚡ {x.l}</button>)}</div></div>
           <Field label="Algorithm" hint={spec ? spec.family : ''}><Select value={model} onChange={setModel} options={list.map(m => ({ v: m.key, l: m.label }))} /></Field>
           {spec?.params.map((s: Spec) => s.type === 'cat'
             ? <Field key={s.name} label={s.name}><Seg value={String(val(s))} onChange={v => setParams({ ...params, [s.name]: v })} options={s.choices!.map(c => ({ v: c, l: c }))} /></Field>
@@ -91,7 +101,7 @@ function Trainer({ task, models, onDone, goGraphs }: { task: Task; models: any; 
           {isClf && <Field label="Class imbalance (~14% failures)"><Seg value={balance} onChange={setBalance} options={[{ v: 'none', l: 'none' }, { v: 'class_weight', l: 'class weight' }, { v: 'smote', l: 'SMOTE' }]} /></Field>}
           <Slider label="Train on years up to" value={trainEnd} onChange={setTrainEnd} min={2005} max={2021} fmtv={v => `${v} → test ${v + 1}–2022`} />
           <Field label="Name (optional)"><input value={name} maxLength={40} onChange={e => setName(e.target.value)} className="w-full rounded-xl border border-rule bg-card px-3 py-2 text-[14px]" placeholder="e.g. tuned, no history" /></Field>
-          <Btn onClick={train} disabled={busy}>{busy ? 'Training…' : 'Train model'}</Btn>
+          <Btn onClick={() => train()} disabled={busy}>{busy ? 'Training…' : 'Train model'}</Btn>
         </div>
       </Card>
       <div className="space-y-5">
@@ -145,7 +155,7 @@ function Graphs({ task, list, sel, setSel, onChanged }: { task: Task; list: any[
       <Card title="Graphs for each algorithm" sub="Live graphs on unseen test years. Each algorithm gets its own plots."
         right={<Btn small onClick={trainAll} disabled={!!ladder}>{ladder ?? 'Train all (≈1 min)'}</Btn>}>
         <div className="grid gap-4 md:grid-cols-[1fr_auto]">
-          <Field label="Model run"><Select value={sel} onChange={setSel} options={list.map(r => ({ v: r.id, l: `${r.id} · ${r.label}${r.name ? ` · ${r.name}` : ''}` }))} /></Field>
+          <Field label="Model run"><Select value={sel} onChange={setSel} options={list.length ? list.map(r => ({ v: r.id, l: `${r.id} · ${r.label}${r.name ? ` · ${r.name}` : ''}` })) : [{ v: '', l: 'No models yet. Press Train all.' }]} /></Field>
           <Field label="Learning curve (slow)"><Seg value={learn ? 'y' : 'n'} onChange={v => setLearn(v === 'y')} options={[{ v: 'n', l: 'off' }, { v: 'y', l: 'on' }]} /></Field>
         </div>
         {sel === 'champion' && <p className="mt-2 text-[13px] text-muted">Champion graphs: same settings, trained on 1990–2015, tested on 2016–2022.</p>}
@@ -172,7 +182,7 @@ function Compare({ task, list, k, onChanged }: { task: Task; list: any[]; k: num
     return { grid: { left: 150, right: 30, top: 16, bottom: 30 }, tooltip: { trigger: 'axis' }, xAxis: { type: 'value', name: key, scale: task === 'reg' }, yAxis: { type: 'category', inverse: true, data: rows.map((r: any) => r.model) },
       series: [{ type: 'bar', data: rows.map((r: any) => +r[key].toFixed(3)), itemStyle: { color: p.accent }, markLine: task === 'clf' ? { silent: true, symbol: 'none', data: [{ xAxis: rows[0].base_rate }], label: { formatter: 'chance (base rate)', position: 'insideEndTop' }, lineStyle: { color: p.gold, type: 'dashed' } } : undefined }] }
   }, [d])
-  if (!ids.length) return <Card title="Compare all models"><p className="text-muted">Train a few models first (or press <b>Train every algorithm</b> on the graphs tab). They appear here side by side.</p></Card>
+  if (!ids.length) return <Card title="Compare all models"><p className="text-muted">The standard models train in the background after start-up (about a minute). They appear here by themselves. You can also train your own.</p></Card>
   if (!d) return <Skeleton h={420} />
   return (
     <div className="space-y-5">

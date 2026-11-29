@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react'
 import { Card, PageHeader, DataTable, Skeleton, Select, TextInput, Field, Btn, Badge, Insight } from '../components/ui'
 import { useApi } from '../lib/hooks'
 import { useColumns } from '../lib/store'
+import DataInUse from '../components/DataInUse'
 
 export default function Dataset() {
   const dict = useApi<any>('/api/data/dictionary', undefined, [])
@@ -23,6 +24,7 @@ export default function Dataset() {
             <a href={s.link} target="_blank" rel="noreferrer" className="text-accent" aria-label="open source"><ExternalLink size={16} /></a></div><div className="mt-2"><Badge>{s.licence}</Badge></div></Card>
         )) ?? <Skeleton h={140} />}
       </div>
+      <DataInUse />
       <Card title="How the label is defined" sub="The target variable the whole project predicts">
         {dict.data ? <div className="space-y-2 text-[14.5px]"><p>{dict.data.label.definition}</p><p className="rounded-xl bg-tint p-3"><b>Worked example.</b> {dict.data.label.example}</p>
           <div className="grid gap-2 sm:grid-cols-4">{Object.entries(dict.data.label.stages).map(([k, v]) => <div key={k} className="rounded-xl border border-rule p-3 text-[13px]"><b className="capitalize">{k} stage</b><br /><span className="text-muted">{v as string}</span></div>)}</div></div> : <Skeleton />}

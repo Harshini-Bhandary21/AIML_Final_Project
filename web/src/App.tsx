@@ -1,6 +1,6 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { Component, ReactNode, Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { Sprout, Database, Sigma, BarChart3, Wand2, Scissors, FlaskConical, Target, MapPinned, ServerCog, Info, Moon, Sun, Menu, X, Search, Code2, Check, LineChart } from 'lucide-react'
+import { Sprout, Database, Sigma, BarChart3, Wand2, Scissors, FlaskConical, Target, MapPinned, ServerCog, Info, Moon, Sun, Menu, X, Search, Code2, Check, LineChart, ArrowLeft, ArrowRight } from 'lucide-react'
 import { Skeleton, cx } from './components/ui'
 import { useApi, useLocal } from './lib/hooks'
 import { useMeta } from './lib/store'
@@ -41,6 +41,34 @@ const GROUPS = [
   { title: 'Build the model', color: '#3a7ca5', items: ['/split-cv', '/classification', '/regression', '/evaluate'] },
   { title: 'Use it', color: 'var(--red)', items: ['/predict', '/deploy', '/about'] },
 ]
+
+class Boundary extends Component<{ children: ReactNode }, { err: Error | null }> {
+  state = { err: null as Error | null }
+  static getDerivedStateFromError(err: Error) { return { err } }
+  componentDidCatch(err: Error) { console.error('page crashed:', err) }
+  render() {
+    if (!this.state.err) return this.props.children
+    return (
+      <div className="mx-auto max-w-xl rounded-card border border-risk-red/40 bg-red-s p-6 text-center">
+        <h2 className="display text-xl font-bold">This page hit a problem</h2>
+        <p className="mt-2 text-[14px] text-muted">{this.state.err.message}</p>
+        <div className="mt-4 flex justify-center gap-2"><button onClick={() => this.setState({ err: null })} className="rounded-xl bg-accent px-4 py-2 font-semibold text-white dark:text-[#06140e]">Try again</button><a href="/" className="rounded-xl border border-rule bg-card px-4 py-2 font-semibold">Go home</a></div>
+      </div>)
+  }
+}
+
+function StepNav({ path }: { path: string }) {
+  const i = NAV.findIndex(n => n.to === path)
+  if (i < 0) return null
+  const prev = NAV[i - 1], next = NAV[i + 1]
+  const card = (n: (typeof NAV)[number], dir: 'prev' | 'next') => (
+    <NavLink to={n.to} className={cx('lift group flex flex-1 items-center gap-3 rounded-2xl border border-rule bg-card p-4', dir === 'next' && 'justify-end text-right')}>
+      {dir === 'prev' && <ArrowLeft size={18} className="text-muted transition group-hover:-translate-x-1 group-hover:text-accent" />}
+      <span><span className="block text-[11px] font-bold uppercase tracking-widest text-muted">{dir === 'next' ? 'Next step' : 'Previous'}</span><span className="display text-[16px] font-bold">{n.label}</span><span className="block text-[12.5px] text-muted">{n.hint}</span></span>
+      {dir === 'next' && <ArrowRight size={18} className="text-accent transition group-hover:translate-x-1" />}
+    </NavLink>)
+  return <div className="mt-10 flex flex-col gap-3 sm:flex-row">{prev ? card(prev, 'prev') : <span className="flex-1" />}{next ? card(next, 'next') : <span className="flex-1" />}</div>
+}
 
 export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
@@ -113,7 +141,7 @@ export default function App() {
           </NavLink>
           <div className="ml-auto flex items-center gap-1.5">
             <button onClick={() => setPal(true)} className="hidden items-center gap-2 rounded-xl border border-rule px-3 py-1.5 text-[13px] text-muted hover:bg-tint sm:flex"><Search size={14} /> Jump to… <kbd className="rounded bg-tint px-1.5 text-[11px]">⌘K</kbd></button>
-            {meta && <span className="hidden rounded-full bg-accent-s px-3 py-1 text-[12px] font-semibold text-accent-d md:inline">Weather to {meta.weather_last_date}</span>}
+            {meta && <span className="hidden items-center gap-2 rounded-full bg-accent-s px-3 py-1 text-[12px] font-semibold text-accent-d md:inline-flex"><span className="live-dot h-2 w-2 rounded-full bg-risk-red" />Live · weather to {meta.weather_last_date}</span>}
             <a href="https://github.com/" target="_blank" rel="noreferrer" className="rounded-lg p-2 text-muted hover:bg-tint" aria-label="GitHub"><Code2 size={18} /></a>
             <button onClick={() => setDark(!dark)} className="rounded-lg p-2 text-muted hover:bg-tint" aria-label="Toggle dark mode">{dark ? <Sun size={18} /> : <Moon size={18} />}</button>
           </div>
@@ -124,12 +152,12 @@ export default function App() {
         {open && <div className="fixed inset-x-0 bottom-0 top-14 z-30 overflow-y-auto bg-bg lg:hidden">{side}</div>}
         <main id="main" className="mx-auto w-full max-w-[1240px] px-4 py-6 sm:px-6 lg:py-8">
           <Suspense fallback={<div className="space-y-4"><Skeleton h={60} /><Skeleton h={320} /></div>}>
-            <Routes>
+            <div key={loc.pathname} className="page-in"><Boundary key={loc.pathname}><Routes>
               <Route path="/" element={<Home />} /><Route path="/dataset" element={<Dataset />} /><Route path="/statistics" element={<Statistics />} />
               <Route path="/explore" element={<Explore />} /><Route path="/prepare" element={<Prepare />} /><Route path="/split-cv" element={<SplitCV />} />
               <Route path="/classification" element={<Classification />} /><Route path="/regression" element={<Regression />} /><Route path="/train" element={<Classification />} /><Route path="/evaluate" element={<Evaluate />} /><Route path="/predict" element={<Predict />} />
               <Route path="/deploy" element={<Deploy />} /><Route path="/about" element={<About />} /><Route path="*" element={<Home />} />
-            </Routes>
+            </Routes></Boundary><StepNav path={loc.pathname === '/train' ? '/classification' : loc.pathname} /></div>
           </Suspense>
         </main>
       </div>

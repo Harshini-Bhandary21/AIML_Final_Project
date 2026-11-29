@@ -6,7 +6,7 @@ export const cx = (...a: (string | false | undefined | null)[]) => a.filter(Bool
 
 export function Card({ title, sub, right, children, className = '', pad = true }: { title?: ReactNode; sub?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
   return (
-    <section className={cx('rounded-card border border-rule bg-card shadow-card', className)}>
+    <section className={cx('reveal rounded-card border border-rule bg-card shadow-card', className)}>
       {(title || right) && (
         <header className="flex items-start justify-between gap-3 px-5 pt-4">
           <div><h3 className="text-[17px] font-bold">{title}</h3>{sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}</div>
@@ -54,7 +54,7 @@ export function Insight({ items, className = '' }: { items?: string[] | null; cl
 export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: 'red' | 'amber' | 'green' }) {
   const c = tone === 'red' ? 'text-risk-red' : tone === 'amber' ? 'text-risk-amber' : tone === 'green' ? 'text-risk-green' : 'text-ink'
   return (
-    <div className="rounded-xl border border-rule bg-card p-4">
+    <div className="reveal lift rounded-xl border border-rule bg-card p-4">
       <div className="text-[12px] font-semibold uppercase tracking-wide text-muted">{label}</div>
       <div className={cx('display num mt-1 text-[28px] font-extrabold', c)}>{value}</div>
       {sub && <div className="mt-0.5 text-[12.5px] text-muted">{sub}</div>}

@@ -32,7 +32,8 @@ def meta():
     ch = D.champion_meta()
     pr = pd.read_parquet(C.DATA_DIR / "predictions_holdout.parquet")
     rec = lambda d: float(((d.p >= C.AMBER) & (d.failure == 1)).sum() / max(1, (d.failure == 1).sum()))
-    return {"dev_recall_amber": rec(pr[pr.year <= 2015]), "holdout_recall_amber": rec(pr[pr.year >= 2016]), "districts": int(P.dist_code.nunique()), "states": int(P.state.nunique()), "rows": int(len(P)), "labelled_rows": int(len(lab)),
+    nf = lambda d: int((d.failure == 1).sum())
+    return {"failures_total": nf(pr) if False else int(lab.failure.sum()), "failures_recent": nf(pr[pr.year >= 2016]), "seasons_recent": int((pr.year >= 2016).sum()), "dev_recall_amber": rec(pr[pr.year <= 2015]), "holdout_recall_amber": rec(pr[pr.year >= 2016]), "districts": int(P.dist_code.nunique()), "states": int(P.state.nunique()), "rows": int(len(P)), "labelled_rows": int(len(lab)),
             "years": [int(P.year.min()), int(P.year.max())], "label_years": [int(lab.year.min()), int(lab.year.max())],
             "failure_rate": float(lab.failure.mean()), "n_features": len(ch["features"]), "model_version": ch["version"], "data_hash": ch["data_hash"],
             "trained_at": ch["trained_at"], "metrics": ch["metrics"], "thresholds": ch["thresholds"], "columns": len(P.columns),
@@ -160,13 +161,15 @@ def explore(chart: str, r: ChartReq):
         top, bot = boxes[0], boxes[-1]
         return {"boxes": boxes, "group": g, "inference": [f"{r.x} differs a lot by {g}: median {top['stats'][2]:.0f} in {top['name']}, {bot['stats'][2]:.0f} in {bot['name']}. One model must handle many climates."]}
     if chart == "scatter":
-        d = df[[r.x, r.y, "failure"]].dropna() if "failure" in df else df[[r.x, r.y]].dropna()
+        if r.x == r.y:
+            raise HTTPException(422, "Pick two different variables.")
+        d = df[list(dict.fromkeys([r.x, r.y, "failure"]))].dropna()       # no duplicate columns when x or y is "failure"
         slope, icpt, rv, pv, _ = sps.linregress(d[r.x], d[r.y])
         rho = sps.spearmanr(d[r.x], d[r.y])[0]
         s = d.sample(min(1800, len(d)), random_state=0)
         xs = np.linspace(d[r.x].min(), d[r.x].max(), 2)
         strength = "weak" if abs(rv) < .3 else "moderate" if abs(rv) < .6 else "strong"
-        return {"points": {"x": s[r.x].round(3).tolist(), "y": s[r.y].round(3).tolist(), "failure": s["failure"].astype(int).tolist() if "failure" in s else []},
+        return {"points": {"x": s[r.x].round(3).tolist(), "y": s[r.y].round(3).tolist(), "failure": s["failure"].astype(int).tolist()},
                 "line": {"x": xs.round(3).tolist(), "y": (icpt + slope * xs).round(3).tolist()}, "pearson_r": float(rv), "spearman_rho": float(rho), "p_value": float(pv), "n": int(len(d)),
                 "inference": [f"r = {rv:.2f} (n = {len(d)}): a {strength} {'positive' if rv > 0 else 'negative'} link{', significant' if pv < .01 else ''}." + (" One variable alone is weak. Failure comes from stress combined." if abs(rv) < .3 else "")]}
     if chart == "corr":
@@ -189,7 +192,7 @@ def explore(chart: str, r: ChartReq):
         fy = d.loc[d.failure == 1, "year"].astype(int).tolist()
         return {"district": f"{d.district.iloc[0]} ({d.state.iloc[0]})", "years": d.year.astype(int).tolist(), "series": {c: d[c].round(3).where(d[c].notna(), None).tolist() for c in cols},
                 "failure_years": fy, "inference": [f"{d.district.iloc[0]} failed in {len(fy)} of {int(d.failure.notna().sum())} seasons" + (f" ({', '.join(map(str, fy))})." if fy else ".") + " Failures often follow dips in rain or SPEI."]}
-    if chart == "choropleth":
+    if chart in ("choropleth", "map"):                              # the Explore tab is called "map"
         d = P[P.year == r.year]
         v = d[r.x]
         return {"year": r.year, "variable": r.x, "values": {int(c): (None if not np.isfinite(x) else round(float(x), 3)) for c, x in zip(d.dist_code, v)},
@@ -234,3 +237,51 @@ LABEL_DOC = {
     "example": "A district whose best-5 average was 2,000 kg/ha and which harvested 1,500 kg/ha has anomaly = -25 % -> failure = 1.",
     "stages": {k: f"{a[0]}/{a[1]} to {b[0]}/{b[1]} (month/day)" for k, (a, b) in C.STAGES.items()},
 }
+
+
+@router.get("/season/{year}")
+def season(year: int):
+    """The season in plain numbers, compared with a CURRENT baseline (the 20 years 2006-2025, excluding `year`).
+
+    Display only: the model's own drought index keeps its fixed 1990-2004 reference so no test year leaks into it.
+    """
+    from ml import features as F
+    if year < 1991 or year > 2026:
+        raise HTTPException(422, "year out of range")
+    st = F.store()
+    base_years = [y for y in range(2006, 2026) if y != year]
+    bi = [st.y(y) for y in base_years]
+    jun1, end, upto = F.JUN1, F.JUN1 + F.DEFAULT_OFFSETS[-1], F.JUN1 + F.DEFAULT_OFFSETS[3]
+    daily = np.nanmean(st.rain[:, :, jun1:end], axis=0)                       # national mean daily rain, per year (153 days)
+    yi = st.y(year)
+    normal_daily = np.nanmean(daily[bi], axis=0)
+    weekly = lambda v: [float(np.nansum(v[i:i + 7])) for i in range(0, 147, 7)]
+    stage = []
+    for name, (a, b) in zip(F.STAGE_ORDER, zip(F.DEFAULT_OFFSETS[:-1], F.DEFAULT_OFFSETS[1:])):
+        c, n = float(np.nansum(daily[yi, a:b])), float(np.nansum(normal_daily[a:b]))
+        stage.append({"stage": name, "rain": c, "normal": n, "departure_pct": (c / n - 1) * 100 if n else None})
+    cut = F.DEFAULT_OFFSETS[3]
+    nat_dep = lambda y: float((np.nansum(daily[st.y(y), :cut]) / np.nansum(normal_daily[:cut]) - 1) * 100)
+    # per-district rain to 15 Sep vs each district's own recent average
+    R = np.nansum(st.rain[:, :, jun1:upto], axis=2)
+    dep = R / np.nanmean(R[:, bi], axis=1)[:, None] - 1
+    years = list(range(1990, year + 1))
+    dry = {y: float(np.nanmean(dep[:, st.y(y)] <= -0.2)) for y in years}       # share of districts with >= 20% less rain
+    rank = 1 + sum(dry[y] > dry[year] for y in years if y != year)
+    state_of = D.district_table().set_index("dist_code").state
+    sdep = (pd.Series(dep[:, yi] * 100, index=[state_of.get(int(c)) for c in st.codes]).dropna().groupby(level=0).mean().sort_values())
+    lab = D.labelled().groupby("year").failure.mean()
+    z = lambda d: {y: (d[y] - np.mean(list(d.values()))) / (np.std(list(d.values())) or 1) for y in d}
+    nd = {y: nat_dep(y) for y in years}
+    zd, zr = z(dry), z(nd)
+    cand = sorted([y for y in years if y != year and y in lab.index], key=lambda y: (zd[y] - zd[year]) ** 2 + (zr[y] - zr[year]) ** 2)[:3]
+    have = int(np.isfinite(daily[yi]).sum())
+    return {"year": year, "baseline_years": [base_years[0], base_years[-1]], "days_with_data": have,
+            "weekly": {"labels": [f"W{i + 1}" for i in range(21)], "season": [float(np.nansum(daily[yi, i:i + 7])) if np.isfinite(daily[yi, i:i + 7]).any() else None for i in range(0, 147, 7)],
+                       "normal": weekly(normal_daily), "start": "1 Jun"},
+            "stages": stage, "rain_departure_to_15sep_pct": nat_dep(year),
+            "dry_share": dry[year], "dry_rank": int(rank), "n_years": len(years),
+            "driest_states": [{"state": s, "departure_pct": float(v)} for s, v in sdep.head(3).items()],
+            "wettest_states": [{"state": s, "departure_pct": float(v)} for s, v in sdep.tail(3).iloc[::-1].items()],
+            "similar_years": [{"year": int(y), "dry_share": dry[y], "rain_departure_pct": nd[y], "failure_rate": float(lab[y])} for y in cand],
+            "note": "Context from past seasons, not a forecast."}

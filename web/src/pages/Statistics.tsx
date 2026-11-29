@@ -15,8 +15,9 @@ export default function Statistics() {
   const add = (v: string) => v && !vars.includes(v) && vars.length < 8 && setVars([...vars, v])
   const [focus, setFocus] = useState<string>('')
   const fv = focus && vars.includes(focus) ? focus : vars[0]
-  const d = res.data?.variables?.[fv]
-  const rows = res.data ? res.data.measures.map((m: string) => ({ measure: LABELS[m], ...Object.fromEntries(vars.map(v => [v, res.data.variables[v].overall[m]])) })) : []
+  const ready = !!res.data && vars.every(v => res.data.variables[v])      // response may lag behind the chosen variables
+  const d = ready ? res.data.variables[fv] : undefined
+  const rows = ready ? res.data.measures.map((m: string) => ({ measure: LABELS[m], ...Object.fromEntries(vars.map(v => [v, res.data.variables[v].overall[m]])) })) : []
   return (
     <div className="space-y-6">
       <PageHeader step="B · Descriptive statistics" title="Statistics" lead="17 numbers per variable. Split by state, zone, decade or irrigation. The notes are made from the live data."
@@ -33,12 +34,12 @@ export default function Statistics() {
           <Field label="Group by"><Seg value={group} onChange={setGroup} options={['none', 'state', 'zone', 'decade', 'irrigation', 'failure'].map(g => ({ v: g, l: g }))} /></Field>
         </div>
       </Card>
-      <Card title="Statistical summary" sub="Overall values for the selected variables" right={res.data && <CsvBtn name="summary.csv" rows={rows} />} pad={false}>
-        {res.loading && !res.data ? <div className="p-5"><Skeleton h={300} /></div> :
+      <Card title="Statistical summary" sub="Overall values for the selected variables" right={ready && <CsvBtn name="summary.csv" rows={rows} />} pad={false}>
+        {!ready ? <div className="p-5"><Skeleton h={300} /></div> :
           <div className="overflow-auto"><table className="t"><thead><tr><th>Measure</th>{vars.map(v => <th key={v}>{v}</th>)}</tr></thead>
             <tbody>{rows.map((r: any) => <tr key={r.measure}><td className="font-semibold">{r.measure}</td>{vars.map(v => <td key={v} className="num">{r[v] === null || r[v] === undefined ? '–' : Math.abs(r[v]) >= 1000 ? Math.round(r[v]).toLocaleString() : fmt(r[v], r.measure === 'Count' || r.measure.startsWith('Outl') ? 0 : 2)}</td>)}</tr>)}</tbody></table></div>}
       </Card>
-      {res.data && (
+      {ready && (
         <Card title={`Inferences — ${fv}`} sub={res.data.variables[fv]?.meta?.description + (res.data.variables[fv]?.meta?.unit ? ` (${res.data.variables[fv].meta.unit})` : '')}
           right={<div className="w-44"><Select value={fv} onChange={setFocus} options={vars.map(v => ({ v, l: v }))} /></div>}>
           <Insight items={d?.inference} className="!mt-0" />

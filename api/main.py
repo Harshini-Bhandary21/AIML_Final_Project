@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import math
+import os
+import threading
 from collections import defaultdict, deque
 import time
 import warnings
@@ -47,7 +49,9 @@ hits: dict[str, deque] = defaultdict(deque)
 
 def too_many(ip: str, heavy: bool) -> bool:
     """Sliding one-minute window per IP (in memory, enough for one container)."""
-    q, limit, now = hits[ip + ("h" if heavy else "")], 12 if heavy else 240, time.time()
+    if os.environ.get("NO_RATE_LIMIT"):                    # switched off for load tests
+        return False
+    q, limit, now = hits[ip + ("h" if heavy else "")], 12 if heavy else 600, time.time()
     while q and now - q[0] > 60:
         q.popleft()
     q.append(now)
@@ -85,6 +89,8 @@ def warm() -> None:
     from ml import advisory, data as D, features as F
     D.panel(); D.champion_meta(); advisory.champion(); F.store(); F.spei_params()
     lab.champion_run()
+    if not os.environ.get("NO_SEED"):
+        threading.Thread(target=lab.seed_presets, daemon=True).start()      # pre-train the standard algorithms in the background
 
 
 if WEB.exists():

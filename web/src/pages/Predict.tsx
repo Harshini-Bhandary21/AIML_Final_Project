@@ -5,6 +5,7 @@ import { Card, PageHeader, Seg, Select, Skeleton, Insight, Field, Slider, Btn, B
 import Chart, { palette } from '../components/Chart'
 import RiskMap from '../components/RiskMap'
 import Gauge from '../components/Gauge'
+import { StageArt, stageLabel } from '../components/Art'
 import DistrictPicker from '../components/DistrictPicker'
 import { api, inr, notify, pct } from '../lib/api'
 import { useApi } from '../lib/hooks'
@@ -12,7 +13,9 @@ import { useDistricts } from '../lib/store'
 
 const TABS = [['crop', 'Check my crop'], ['national', 'National scenario'], ['decide', 'Decision controls'], ['batch', 'Batch & feedback']] as const
 export default function Predict() {
-  const [tab, setTab] = useState<string>('crop')
+  const [sp, setSp] = useSearchParams()
+  const tab = sp.get('tab') ?? 'crop'
+  const setTab = (k: string) => setSp(p => { p.set('tab', k); return p }, { replace: true })
   return (
     <div className="space-y-6">
       <PageHeader step="★ · Predict with your own inputs" title="Predict" lead="Enter your field. We rebuild the weather features and score the season. Then try what-if weather."
@@ -43,7 +46,9 @@ function CheckCrop() {
   const map = useApi<any>(`/api/map/risk?year=${year}`, undefined, [year])
   const mv = map.data ? Object.fromEntries(map.data.items.map((i: any) => [i.dist_code, { v: i.p }])) : {}
   const d = res.data; const t = L[lang]; const p = palette()
-  const pick = (c: number) => { setDist(c); setSp({ d: String(c) }) }
+  const resultRef = useRef<HTMLDivElement>(null)
+  const pick = (c: number) => { setDist(c); setSp(p => { p.set('d', String(c)); return p }, { replace: true }) }
+  const pickOnMap = (c: number) => { pick(c); setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80) }
 
   const shap = useMemo(() => d && ({ grid: { left: 180, right: 24, top: 10, bottom: 24 }, tooltip: {}, xAxis: { type: 'value' }, yAxis: { type: 'category', inverse: true, data: d.explanation.items.map((i: any) => i.feature) },
     series: [{ type: 'bar', data: d.explanation.items.map((i: any) => ({ value: +i.contribution.toFixed(4), itemStyle: { color: i.contribution > 0 ? p.red : p.green } })) }] }), [d])
@@ -80,7 +85,7 @@ function CheckCrop() {
           </div>
         </Card>
       </div>
-      <div className="space-y-5">
+      <div className="space-y-5" ref={resultRef}>
         {res.error ? <div className="rounded-xl border border-risk-red p-4">{res.error}</div> : !d ? <Skeleton h={360} /> : (
           <Card className={res.loading ? 'opacity-70 transition' : 'transition'}>
             <div className="grid gap-5 md:grid-cols-[290px_1fr]">
@@ -104,11 +109,11 @@ function CheckCrop() {
             {d.note && <div className="mt-4 flex gap-2 rounded-xl border border-risk-amber bg-amber-s p-3 text-[13px]"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-risk-amber" />{d.note}</div>}
           </Card>)}
         <div className="grid gap-5 lg:grid-cols-2">
-          <Card title="Pick on the map" sub={map.data?.source}><RiskMap values={mv} onPick={pick} selected={dist} height={380} name={`map-${year}`} /></Card>
+          <Card title="Pick on the map" sub={map.data?.source}><RiskMap values={mv} onPick={pickOnMap} selected={dist} height={380} name={`map-${year}`} /></Card>
           <Card title="Why the model says this" sub="Red raises the risk. Green lowers it.">{d ? <Chart option={shap} height={380} name="shap-district" /> : <Skeleton h={380} />}</Card>
         </div>
         {d && <div className="grid gap-5 lg:grid-cols-2">
-          <Card title="Rain by growth stage vs normal"><Chart option={wx} height={260} name="stage-rain" />
+          <Card title="Rain by growth stage vs normal"><div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-4">{(['pre', 'early', 'mid', 'late'] as const).map(k => <div key={k} className="flex items-center gap-2 rounded-xl bg-tint p-1.5"><StageArt stage={k} size={34} /><span className="text-[11.5px] font-semibold leading-tight">{stageLabel(k)}</span></div>)}</div><Chart option={wx} height={260} name="stage-rain" />
             <Insight items={[`Flowering stage: ${d.weather.stages.mid.rain?.toFixed(0)} mm rain (normal ${d.weather.normal_stage_rain.mid.toFixed(0)}), longest dry spell ${d.weather.stages.mid.dry_spell?.toFixed(0)} days (normal ${d.weather.normal_stage_dry_spell.mid.toFixed(0)}), ${d.weather.stages.mid.heat_days?.toFixed(0)} hot days (normal ${d.weather.normal_stage_heat_days.mid.toFixed(0)}).`]} /></Card>
           <Card title="Past seasons here" sub={`${d.history.failures} failures in ${d.history.seasons} labelled seasons`}><Chart option={hist} height={260} name="district-history" /></Card></div>}
       </div>

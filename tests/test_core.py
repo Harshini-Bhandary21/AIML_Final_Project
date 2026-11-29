@@ -1,4 +1,5 @@
 """Leakage, feature-correctness and API-contract tests (run: pytest -q tests)."""
+import os
 import sys
 import time
 import warnings
@@ -9,6 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 warnings.filterwarnings("ignore")
+os.environ["NO_SEED"] = "1"           # tests do not need the background preset training
 
 from ml import config as C, cv as CV, data as D, features as F  # noqa: E402
 
@@ -82,3 +84,11 @@ def test_predict_latency(client):
         assert client.post("/api/predict", json=body).status_code == 200
         t.append(time.time() - s)
     assert np.percentile(t, 95) < 0.6
+
+
+def test_season_endpoint_matches_data(client):
+    d = client.get("/api/season/2026").json()
+    assert d["days_with_data"] == 153 and len(d["weekly"]["normal"]) == 21
+    assert d["baseline_years"] == [2006, 2025] and abs(d["rain_departure_to_15sep_pct"]) < 60 and 1 <= d["dry_rank"] <= d["n_years"]
+    assert len(d["similar_years"]) == 3 and all(y["year"] <= 2022 for y in d["similar_years"])
+    assert client.get("/api/season/1800").status_code == 422
