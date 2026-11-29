@@ -3,9 +3,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://RENDER_URL_HERE.onrender.com/api/:path*" },
-    { "source": "/health", "destination": "https://RENDER_URL_HERE.onrender.com/health" },
-    { "source": "/metrics", "destination": "https://RENDER_URL_HERE.onrender.com/metrics" },
+    { "source": "/api/:path*", "destination": "https://rice-crop-warning-api.onrender.com/api/:path*" },
+    { "source": "/health", "destination": "https://rice-crop-warning-api.onrender.com/health" },
+    { "source": "/metrics", "destination": "https://rice-crop-warning-api.onrender.com/metrics" },
     { "source": "/((?!assets/|favicon).*)", "destination": "/index.html" }
   ]
 }
