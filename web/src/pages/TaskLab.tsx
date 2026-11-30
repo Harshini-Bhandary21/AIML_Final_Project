@@ -11,12 +11,12 @@ type Task = 'clf' | 'reg'
 type Spec = { name: string; type: string; default: number | string; min: number | null; max: number | null; log: boolean; choices: string[] | null }
 const DEFAULT_OFF = ['late_stage', 'other']
 const LADDER: Record<Task, string[]> = {
-  clf: ['logreg', 'nb', 'knn_clf', 'dt_clf', 'rf_clf', 'et_clf', 'gb_clf', 'xgb_clf', 'lgb_clf', 'mlp_clf'],
-  reg: ['linreg', 'ridge', 'lasso', 'knn_reg', 'dt_reg', 'rf_reg', 'gb_reg', 'xgb_reg', 'lgb_reg', 'mlp_reg'],
+  clf: ['logreg', 'nb', 'knn_clf', 'dt_clf', 'rf_clf', 'et_clf', 'gb_clf'],
+  reg: ['linreg', 'ridge', 'lasso', 'knn_reg', 'dt_reg', 'rf_reg', 'gb_reg', 'poly_reg'],
 }
 const MATH_KEYS: Record<Task, string[]> = {
-  clf: ['logreg', 'nb', 'knn', 'svm', 'tree', 'rf', 'gb', 'mlp', 'voting', 'stacking', 'smote'],
-  reg: ['linreg', 'ridge', 'lasso', 'enet', 'knn', 'svm', 'tree', 'rf', 'gb', 'mlp'],
+  clf: ['logreg', 'nb', 'knn', 'svm', 'tree', 'rf', 'gb', 'stacking', 'smote'],
+  reg: ['linreg', 'ridge', 'lasso', 'enet', 'knn', 'svm', 'tree', 'rf', 'gb', 'poly'],
 }
 
 export default function TaskLab({ task }: { task: Task }) {
@@ -87,8 +87,8 @@ function Trainer({ task, models, onDone, goGraphs }: { task: Task; models: any; 
         <div className="space-y-4">
           <div><span className="mb-1.5 block text-[12.5px] font-semibold text-muted">One-click start</span>
             <div className="flex flex-wrap gap-1.5">{(isClf
-              ? [{ l: 'Champion settings', o: { model: 'rf_clf', params: { n_estimators: 300, min_samples_leaf: 10, max_features: 0.2 } } }, { l: 'XGBoost + Optuna', o: { model: 'xgb_clf', tuner: 'optuna', budget: 12 } }, { l: 'Logistic baseline', o: { model: 'logreg' } }]
-              : [{ l: 'Random forest', o: { model: 'rf_reg' } }, { l: 'XGBoost + Optuna', o: { model: 'xgb_reg', tuner: 'optuna', budget: 12 } }, { l: 'Ridge baseline', o: { model: 'ridge' } }]
+              ? [{ l: 'Champion settings', o: { model: 'rf_clf', params: { n_estimators: 300, min_samples_leaf: 10, max_features: 0.2 } } }, { l: 'Gradient boosting + Optuna', o: { model: 'gb_clf', tuner: 'optuna', budget: 12 } }, { l: 'Logistic baseline', o: { model: 'logreg' } }]
+              : [{ l: 'Random forest', o: { model: 'rf_reg' } }, { l: 'Gradient boosting + Optuna', o: { model: 'gb_reg', tuner: 'optuna', budget: 12 } }, { l: 'Ridge baseline', o: { model: 'ridge' } }]
             ).map(x => <button key={x.l} disabled={busy} onClick={() => train(x.o)} className="lift rounded-full border border-accent/40 bg-accent-s px-3 py-1 text-[12.5px] font-semibold text-accent-d disabled:opacity-50">⚡ {x.l}</button>)}</div></div>
           <Field label="Algorithm" hint={spec ? spec.family : ''}><Select value={model} onChange={setModel} options={list.map(m => ({ v: m.key, l: m.label }))} /></Field>
           {spec?.params.map((s: Spec) => s.type === 'cat'
@@ -237,8 +237,8 @@ function Critique({ task, list }: { task: Task; list: any[] }) {
         {isClf ? <ul className="space-y-2.5 text-[14.5px]">
           <li><b>Good models score about the same on unseen years</b> (PR-AUC 0.20–0.22, chance 0.10). Logistic regression is only a little behind. Gaps between ensembles are noise.</li>
           <li><b>Ensembles beat one tree. Naive Bayes is worst.</b> Averaging cuts variance. Naive Bayes wrongly assumes independent features.</li>
-          <li><b>Tuning did not help.</b> Inner-CV scores rose, unseen scores did not (XGBoost 0.211 → 0.210).</li>
-          <li><b>Nine other ideas failed too:</b> LightGBM, ensembles, recency weights, rank features, last-year weather, multi-year SPEI, state NDVI. The limit is the data, not the algorithm.</li>
+          <li><b>Tuning did not help.</b> Inner-CV scores rose, unseen scores did not (Gradient Boosting 0.211 → 0.211).</li>
+          <li><b>Several other ideas failed too:</b> ensembles, recency weights, rank features, last-year weather, multi-year SPEI, state NDVI. The limit is the data, not the algorithm.</li>
           <li><b>Accuracy is not the headline.</b> “Always normal” is already 86–90% accurate. Use PR-AUC and recall.</li></ul>
           : <ul className="space-y-2.5 text-[14.5px]">
           <li><b>No regressor has real skill.</b> R² runs from about −0.13 (linear) to +0.02 (forest). The size of a shock is mostly noise.</li>

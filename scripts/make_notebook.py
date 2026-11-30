@@ -177,7 +177,7 @@ plt.tight_layout(); plt.show()
 c = PR.cluster(3, "kmeans"); print("silhouette:", round(c["silhouette"], 3), "zone sizes:", c["sizes"]); pd.DataFrame(c["profiles"])
 """)
 md(r"""
-**Why these choices.** Imputation is fitted on training data only in the modelling pipeline (the preview here is exploratory). Winsorising/scaling are optional because tree models ignore them but KNN/SVM/MLP/logistic regression need them.
+**Why these choices.** Imputation is fitted on training data only in the modelling pipeline (the preview here is exploratory). Winsorising/scaling are optional because tree models ignore them but KNN/SVM/logistic regression need them.
 Imputation quality (hide 5 % of known values and re-impute): median RMSE 1.06 std, KNN 0.81, iterative (model-based) 0.40 — the ML imputer recovers hidden values best. PCA shows that 8 components hold 90 % of the weather information of the 27 stage features, i.e. heavy redundancy; failed seasons overlap normal ones in PC space, so a simple linear cut is insufficient. K-means zones use climate only, so they cannot leak the label; the silhouette peaks at k = 3 (0.364) and falls for larger k.
 """)
 
@@ -212,14 +212,14 @@ md(r"""
 * **Logistic regression (classification):** $P(y=1\mid x)=\sigma(w^\top x+b)$, trained by minimising $-\sum_i[y_i\log p_i+(1-y_i)\log(1-p_i)]+\tfrac1{2C}\|w\|^2$.
 * **Decision tree (CART):** greedily choose the split maximising impurity decrease $\Delta=I(t)-\tfrac{n_L}{n}I(t_L)-\tfrac{n_R}{n}I(t_R)$ with Gini $I=1-\sum_kp_k^2$.
 * **Random forest (ensemble, bagging):** $\hat f(x)=\frac1B\sum_{b=1}^BT_b(x)$, each tree on a bootstrap sample with random feature subsets; variance $\rho\sigma^2+\frac{1-\rho}{B}\sigma^2$ falls as trees decorrelate.
-* **Gradient boosting / XGBoost (ensemble, boosting):** $F_m=F_{m-1}+\eta h_m$ where $h_m$ fits the negative gradient $r_{im}=-\partial L/\partial F(x_i)$; XGBoost adds a regularised objective $\sum_i\ell+\sum_k[\gamma T_k+\tfrac12\lambda\|w_k\|^2]$.
+* **Gradient boosting (ensemble, boosting):** $F_m=F_{m-1}+\eta h_m$ where $h_m$ fits the negative gradient $r_{im}=-\partial L/\partial F(x_i)$, so each new tree corrects the errors of the ensemble so far.
 * **Ridge / Lasso (regression):** $\min_\beta\sum_i(y_i-x_i^\top\beta)^2+\alpha\|\beta\|_2^2$ (L2) or $+\alpha\|\beta\|_1$ (L1).
 * **K-means (clustering):** $\min_C\sum_{c}\sum_{x\in C_c}\|x-\mu_c\|^2$; **PCA:** eigen-decomposition of the covariance $\Sigma=V\Lambda V^\top$.
 * **SPEI:** $D=P-\mathrm{PET}$, $F(D)=[1+(\alpha/(D-\gamma))^\beta]^{-1}$, $\mathrm{SPEI}=\Phi^{-1}(F(D))$.
 """)
 code(r"""
 # Train a ladder of model families on identical data and identical validation
-configs = [("logreg", {}), ("nb", {}), ("dt_clf", {}), ("rf_clf", {"n_estimators": 300}), ("et_clf", {}), ("gb_clf", {}), ("xgb_clf", {}), ("lgb_clf", {}), ("mlp_clf", {})]
+configs = [("logreg", {}), ("nb", {}), ("dt_clf", {}), ("rf_clf", {"n_estimators": 300}), ("et_clf", {}), ("gb_clf", {})]
 rows, runs = [], {}
 for key, params in configs:
     run = T.run_training(T.TrainConfig(task="clf", model=key, params=params))
@@ -230,8 +230,8 @@ ladder = pd.DataFrame(rows).sort_values("test PR-AUC", ascending=False).round(3)
 print("base rate (no-skill PR-AUC):", round(runs["rf_clf"]["metrics_test"]["base_rate"], 3)); ladder
 """)
 code(r"""
-# Hyper-parameter tuning: Optuna (TPE) on XGBoost, validated by forward-chaining inside the training years
-tuned = T.run_training(T.TrainConfig(task="clf", model="xgb_clf", tuner="optuna", budget=20))
+# Hyper-parameter tuning: Optuna (TPE) on Gradient Boosting, validated by forward-chaining inside the training years
+tuned = T.run_training(T.TrainConfig(task="clf", model="gb_clf", tuner="optuna", budget=20))
 print("best params:", tuned["best_params"])
 print("test PR-AUC  default:", round(tuned["metrics_default_params_test"]["PR-AUC"], 3), "-> tuned:", round(tuned["metrics_test"]["PR-AUC"], 3))
 tr = pd.DataFrame(tuned["trials"]); plt.figure(figsize=(8, 3.2)); plt.scatter(tr.trial, tr.score, color=GREEN); plt.plot(tr.trial, tr.score.cummax(), color=GOLD, lw=3)
@@ -240,16 +240,16 @@ plt.xlabel("trial"); plt.ylabel("inner-CV PR-AUC"); plt.title("Optuna tuning tra
 code(r"""
 # Regression of the yield anomaly (%) and clustering are also implemented; regression is the harder problem
 rrows = []
-for key in ["linreg", "ridge", "lasso", "dt_reg", "rf_reg", "xgb_reg", "lgb_reg"]:
+for key in ["linreg", "ridge", "lasso", "dt_reg", "rf_reg", "gb_reg"]:
     run = T.run_training(T.TrainConfig(task="reg", model=key))
     rrows.append({"model": run["label"], "test MAE": run["metrics_test"]["MAE"], "test RMSE": run["metrics_test"]["RMSE"], "test R2": run["metrics_test"]["R2"]})
 pd.DataFrame(rrows).round(3)
 """)
 md(r"""
 ### Critical analysis of the experiments
-* **All sensible models land close together on unseen years**: PR-AUC ≈ 0.20–0.22 (base rate 0.097, i.e. about twice chance) for logistic regression, random forest, boosting, extra trees and the MLP. Ensembles are nominally best (LightGBM 0.219, RF 0.212, XGBoost 0.211) but the gaps are within noise; logistic regression is only ≈ 0.01–0.02 behind.
+* **All sensible models land close together on unseen years**: PR-AUC ≈ 0.20–0.22 (base rate 0.097, i.e. about twice chance) for logistic regression, random forest, boosting, and extra trees. Ensembles are nominally best (RF 0.212, Gradient Boosting 0.211) but the gaps are within noise; logistic regression is only ≈ 0.01–0.02 behind.
 * **Ensembles clearly beat a single tree** (0.169): averaging (bagging) or sequential residual fitting (boosting) cuts variance. **Naive Bayes is worst** (0.128) because its independence assumption is badly violated by correlated stage features.
-* **Tuning did not transfer.** Optuna raised the inner-CV score, but on the unseen years XGBoost went from 0.211 (defaults) to 0.210 — with ~10 k noisy labels and a shift between training and test eras, hyper-parameters are not the bottleneck. The champion was chosen on 2000–2004 validation years, not on this test.
+* **Tuning did not transfer.** Optuna raised the inner-CV score, but on the unseen years Gradient Boosting went from 0.211 (defaults) to 0.211 — with ~10 k noisy labels and a shift between training and test eras, hyper-parameters are not the bottleneck. The champion was chosen on 2000–2004 validation years, not on this test.
 * **Regression of the anomaly size is hard** (R² ≈ 0 on unseen years): the yield *level* is explained by district history, but the weather-driven *shock* is noisy. Classification of failure is the actionable framing.
 * Accuracy is not reported as the headline: with 14 % failures "always normal" is 86 % accurate.
 """)
@@ -284,11 +284,11 @@ by_year = pd.DataFrame(E.breakdown(hold, "year", 0.20)).round(3); display(by_yea
 print("\nFairness by irrigation band:"); pd.DataFrame(M.fairness()["by_irrigation"]).round(3)
 """)
 code(r"""
-# Comparative analysis with another machine-learning model: champion RF vs XGBoost, same unseen seasons, paired bootstrap + McNemar
-xg = runs["xgb_clf"]["_frame"].merge(hold[["dist_code", "year", "p"]].rename(columns={"p": "p_rf"}), on=["dist_code", "year"])
+# Comparative analysis with another machine-learning model: champion RF vs Gradient Boosting, same unseen seasons, paired bootstrap + McNemar
+xg = runs["gb_clf"]["_frame"].merge(hold[["dist_code", "year", "p"]].rename(columns={"p": "p_rf"}), on=["dist_code", "year"])
 cmp_ = E.compare(xg.y, xg.p_rf, xg.p, 0.20)
-print("RF  PR-AUC:", round(E.clf_scores(xg.y, xg.p_rf)["PR-AUC"], 3), "| XGB PR-AUC:", round(E.clf_scores(xg.y, xg.p)["PR-AUC"], 3))
-print("PR-AUC diff (XGB-RF) 95% CI:", np.round(cmp_["pr_auc_diff_ci"], 3), "-> significant?", cmp_["pr_significant"])
+print("RF  PR-AUC:", round(E.clf_scores(xg.y, xg.p_rf)["PR-AUC"], 3), "| GB PR-AUC:", round(E.clf_scores(xg.y, xg.p)["PR-AUC"], 3))
+print("PR-AUC diff (GB-RF) 95% CI:", np.round(cmp_["pr_auc_diff_ci"], 3), "-> significant?", cmp_["pr_significant"])
 print("McNemar:", cmp_["mcnemar"])
 """)
 code(r"""
@@ -301,13 +301,13 @@ md(r"""
 **Evaluation summary.**
 * *Strengths:* real insurance-style label; early (information known by 15 Sep); leakage-safe validation; explainable (SHAP); ROC-AUC ≈ 0.81 on the 2005–2015 development test, flagging ≈ 8 in 10 real failures at the Amber threshold.
 * *Limitations:* on the newer **unseen 2016–2022 holdout** performance drops (ROC-AUC ≈ 0.73; recall ≈ 47 % at the same threshold, precision ≈ 21 %) — regime change in data and policy; district averages hide field-level failures; no soil/pest/flood data; fixed calendar stages; anomaly-size regression has R² ≈ 0.
-* *Comparison:* RF and XGBoost are statistically indistinguishable on PR-AUC (paired-bootstrap interval for the difference, −0.008 to +0.017, includes 0). At the fixed 0.20 threshold XGBoost makes more correct decisions (McNemar p = 0.03), so the picture is mixed. The RF was chosen *before* seeing the holdout (on 2000–2004 validation years); switching to XGBoost now because it looks slightly better on the holdout would leak the test set into the choice, so the RF stays the champion.
+* *Comparison:* RF and Gradient Boosting are statistically indistinguishable on the 2016–2022 holdout (PR-AUC 0.205 vs 0.211; paired-bootstrap interval for the difference, −0.007 to +0.018, includes 0; McNemar p = 0.86 at the 0.20 threshold). The RF was chosen *before* seeing the holdout (on 2000–2004 validation years); switching to Gradient Boosting now because it looks slightly better on the holdout would leak the test set into the choice, so the RF stays the champion.
 """)
 
 # ------------------------------------------------------------------------------------------------ H
 md(r"""
 ## H. Deployment  (4 marks)
-The model is deployed as a **FastAPI service + React front end in one Docker image** on Hugging Face Spaces (free: 2 vCPU, 16 GB RAM). Why this host: free web tiers with 512 MB RAM cannot train XGBoost or compute SHAP, and static hosts cannot run scikit-learn.
+The model is deployed as a **FastAPI service + React front end in one Docker image** on Hugging Face Spaces (free: 2 vCPU, 16 GB RAM). Why this host: free web tiers with 512 MB RAM cannot train the models or compute SHAP, and static hosts cannot run scikit-learn.
 
 * **Scalability** — prediction is a single forest evaluation (~50–250 ms); training is isolated in a job queue (2 concurrent jobs, 90 s cap, per-IP rate limit, results cached by configuration hash); the API is stateless so instances can be replicated, with shared state (run store, feedback) moving to Redis/Postgres.
 * **Reliability** — `/health` and `/metrics`, startup self-test, strict Pydantic validation, versioned model + data hash, CI tests (leakage, API contract, latency) before every deploy, daily keep-warm ping, last-good-data fallback if the weather refresh fails.

@@ -9,7 +9,7 @@ from sklearn.pipeline import Pipeline
 
 from . import data as D
 
-TREE_KEYS = ("rf_", "et_", "dt_", "gb_", "xgb_", "lgb_")
+TREE_KEYS = ("rf_", "et_", "dt_", "gb_")
 
 
 def _split(model: Pipeline):

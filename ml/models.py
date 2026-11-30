@@ -7,18 +7,18 @@ from __future__ import annotations
 
 from typing import Any
 
-import lightgbm as lgb
-import xgboost as xgb
+import numpy as np
+
 from sklearn.ensemble import (ExtraTreesClassifier, ExtraTreesRegressor, GradientBoostingClassifier,
                               GradientBoostingRegressor, RandomForestClassifier, RandomForestRegressor,
-                              StackingClassifier, VotingClassifier)
+                              StackingClassifier)
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import (ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge)
 from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
-from sklearn.neural_network import MLPClassifier, MLPRegressor
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 from sklearn.svm import SVC, SVR
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
@@ -49,19 +49,7 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "gb_clf": dict(task="clf", label="Gradient Boosting", family="Ensemble (boosting)", scale=False, math="gb",
                    params=[P("n_estimators", int, 200, 50, 500), P("learning_rate", float, 0.05, 0.005, 0.5, True),
                            P("max_depth", int, 3, 1, 8), P("subsample", float, 0.8, 0.4, 1.0)]),
-    "xgb_clf": dict(task="clf", label="XGBoost", family="Ensemble (boosting)", scale=False, math="gb",
-                    params=[P("n_estimators", int, 300, 50, 600), P("learning_rate", float, 0.05, 0.005, 0.5, True),
-                            P("max_depth", int, 3, 1, 8), P("subsample", float, 0.8, 0.4, 1.0),
-                            P("colsample_bytree", float, 0.6, 0.2, 1.0), P("reg_lambda", float, 5.0, 0.1, 50, True)]),
-    "lgb_clf": dict(task="clf", label="LightGBM", family="Ensemble (boosting)", scale=False, math="gb",
-                    params=[P("n_estimators", int, 300, 50, 600), P("learning_rate", float, 0.05, 0.005, 0.5, True),
-                            P("num_leaves", int, 15, 4, 64), P("min_child_samples", int, 40, 5, 150),
-                            P("colsample_bytree", float, 0.6, 0.2, 1.0), P("reg_lambda", float, 5.0, 0.1, 50, True)]),
-    "mlp_clf": dict(task="clf", label="Neural Network (MLP)", family="Neural", scale=True, math="mlp",
-                    params=[P("hidden", int, 32, 8, 128), P("alpha", float, 0.01, 1e-5, 1.0, True)]),
-    "voting_clf": dict(task="clf", label="Voting (LogReg + RF + LightGBM)", family="Ensemble (voting)", scale=True, math="voting",
-                       params=[]),
-    "stack_clf": dict(task="clf", label="Stacking (LogReg + RF + LightGBM → LogReg)", family="Ensemble (stacking)", scale=True,
+    "stack_clf": dict(task="clf", label="Stacking (LogReg + RF + Gradient Boosting → LogReg)", family="Ensemble (stacking)", scale=True,
                       math="stacking", params=[]),
     # ---------------- regression (target: yield anomaly %) ----------------
     "linreg": dict(task="reg", label="Linear Regression", family="Linear", scale=True, math="linreg", params=[]),
@@ -69,6 +57,9 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "lasso": dict(task="reg", label="Lasso", family="Linear", scale=True, math="lasso", params=[P("alpha", float, 0.1, 0.001, 10, True)]),
     "enet": dict(task="reg", label="Elastic Net", family="Linear", scale=True, math="enet",
                  params=[P("alpha", float, 0.1, 0.001, 10, True), P("l1_ratio", float, 0.5, 0.05, 0.95)]),
+    "poly_reg": dict(task="reg", label="Polynomial Regression (top-k features)", family="Linear (polynomial)", scale=True, math="poly",
+                     params=[P("degree", int, 2, 2, 3), P("top_k", int, 8, 2, 20), P("alpha", float, 10.0, 0.01, 1000, True),
+                             P("interaction_only", "cat", "no", choices=["no", "yes"])]),
     "knn_reg": dict(task="reg", label="k-Nearest Neighbours", family="Instance-based", scale=True, math="knn",
                     params=[P("n_neighbors", int, 25, 3, 101)]),
     "svm_reg": dict(task="reg", label="SVR (RBF kernel)", family="Kernel", scale=True, math="svm",
@@ -84,17 +75,37 @@ REGISTRY: dict[str, dict[str, Any]] = {
     "gb_reg": dict(task="reg", label="Gradient Boosting", family="Ensemble (boosting)", scale=False, math="gb",
                    params=[P("n_estimators", int, 200, 50, 500), P("learning_rate", float, 0.05, 0.005, 0.5, True),
                            P("max_depth", int, 3, 1, 8), P("subsample", float, 0.8, 0.4, 1.0)]),
-    "xgb_reg": dict(task="reg", label="XGBoost", family="Ensemble (boosting)", scale=False, math="gb",
-                    params=[P("n_estimators", int, 300, 50, 600), P("learning_rate", float, 0.05, 0.005, 0.5, True),
-                            P("max_depth", int, 3, 1, 8), P("subsample", float, 0.8, 0.4, 1.0),
-                            P("colsample_bytree", float, 0.6, 0.2, 1.0), P("reg_lambda", float, 5.0, 0.1, 50, True)]),
-    "lgb_reg": dict(task="reg", label="LightGBM", family="Ensemble (boosting)", scale=False, math="gb",
-                    params=[P("n_estimators", int, 300, 50, 600), P("learning_rate", float, 0.05, 0.005, 0.5, True),
-                            P("num_leaves", int, 15, 4, 64), P("min_child_samples", int, 40, 5, 150),
-                            P("colsample_bytree", float, 0.6, 0.2, 1.0), P("reg_lambda", float, 5.0, 0.1, 50, True)]),
-    "mlp_reg": dict(task="reg", label="Neural Network (MLP)", family="Neural", scale=True, math="mlp",
-                    params=[P("hidden", int, 32, 8, 128), P("alpha", float, 0.01, 1e-5, 1.0, True)]),
 }
+
+
+class PolyTopK(BaseEstimator, TransformerMixin):
+    """Polynomial expansion of only the `top_k` selected features.
+
+    The k columns most correlated (|r|) with the target are chosen on the TRAINING rows only (inside fit, so no leakage)
+    and expanded to polynomial / interaction terms of the given degree. All other features stay as plain linear terms.
+    Expanding every one of ~79 features would create thousands of columns for ~10k noisy rows, so we expand a few.
+    """
+
+    def __init__(self, degree=2, top_k=8, interaction_only=False):
+        self.degree, self.top_k, self.interaction_only = degree, top_k, interaction_only
+
+    def fit(self, X, y=None):
+        X = np.asarray(X, float)
+        yy = np.asarray(y, float)
+        Xc, yc = X - X.mean(0), yy - yy.mean()
+        r = np.abs(Xc.T @ yc) / (np.sqrt((Xc ** 2).sum(0) * (yc ** 2).sum()) + 1e-12)
+        self.idx_ = np.argsort(-r)[: min(self.top_k, X.shape[1])]
+        self.poly_ = PolynomialFeatures(self.degree, interaction_only=self.interaction_only, include_bias=False).fit(X[:, self.idx_])
+        self.n_in_ = X.shape[1]
+        return self
+
+    def transform(self, X):
+        X = np.asarray(X, float)
+        return np.hstack([X, self.poly_.transform(X[:, self.idx_])[:, len(self.idx_):]])   # raw features + the new higher-order terms
+
+    def names(self, feats):
+        pn = self.poly_.get_feature_names_out([feats[i] for i in self.idx_])
+        return list(feats) + list(pn[len(self.idx_):])
 
 
 def defaults(key: str) -> dict[str, Any]:
@@ -126,25 +137,10 @@ def _core(key: str, p: dict, seed: int, class_weight: str | None):
     if key == "gb_clf":
         return GradientBoostingClassifier(n_estimators=int(p["n_estimators"]), learning_rate=p["learning_rate"],
                                           max_depth=int(p["max_depth"]), subsample=p["subsample"], random_state=seed)
-    if key == "xgb_clf":
-        return xgb.XGBClassifier(n_estimators=int(p["n_estimators"]), learning_rate=p["learning_rate"], max_depth=int(p["max_depth"]),
-                                 subsample=p["subsample"], colsample_bytree=p["colsample_bytree"], reg_lambda=p["reg_lambda"],
-                                 n_jobs=n_jobs, random_state=seed, eval_metric="logloss", verbosity=0)
-    if key == "lgb_clf":
-        return lgb.LGBMClassifier(n_estimators=int(p["n_estimators"]), learning_rate=p["learning_rate"], num_leaves=int(p["num_leaves"]),
-                                  min_child_samples=int(p["min_child_samples"]), colsample_bytree=p["colsample_bytree"],
-                                  reg_lambda=p["reg_lambda"], subsample=0.8, subsample_freq=1, class_weight=cw, n_jobs=n_jobs,
-                                  random_state=seed, verbose=-1)
-    if key == "mlp_clf":
-        return MLPClassifier(hidden_layer_sizes=(int(p["hidden"]), int(p["hidden"]) // 2), alpha=p["alpha"], max_iter=300,
-                             early_stopping=True, random_state=seed)
-    if key in ("voting_clf", "stack_clf"):
+    if key == "stack_clf":
         base = [("lr", make_pipeline(StandardScaler(), LogisticRegression(C=0.3, max_iter=2000, class_weight=cw))),
                 ("rf", RandomForestClassifier(n_estimators=200, min_samples_leaf=10, max_features=0.2, class_weight=cw, n_jobs=n_jobs, random_state=seed)),
-                ("lgb", lgb.LGBMClassifier(n_estimators=200, learning_rate=0.05, num_leaves=15, min_child_samples=40, colsample_bytree=0.6,
-                                           reg_lambda=5.0, n_jobs=n_jobs, random_state=seed, verbose=-1))]
-        if key == "voting_clf":
-            return VotingClassifier(base, voting="soft")
+                ("gb", GradientBoostingClassifier(n_estimators=150, learning_rate=0.05, max_depth=3, subsample=0.8, random_state=seed))]
         return StackingClassifier(base, final_estimator=LogisticRegression(max_iter=1000), cv=3, stack_method="predict_proba")
     # ---- regression ----
     if key == "linreg":
@@ -155,6 +151,9 @@ def _core(key: str, p: dict, seed: int, class_weight: str | None):
         return Lasso(alpha=p["alpha"], max_iter=5000)
     if key == "enet":
         return ElasticNet(alpha=p["alpha"], l1_ratio=p["l1_ratio"], max_iter=5000)
+    if key == "poly_reg":
+        return make_pipeline(PolyTopK(degree=int(p["degree"]), top_k=int(p["top_k"]), interaction_only=p["interaction_only"] == "yes"),
+                             Ridge(alpha=p["alpha"]))
     if key == "knn_reg":
         return KNeighborsRegressor(n_neighbors=int(p["n_neighbors"]), n_jobs=n_jobs)
     if key == "svm_reg":
@@ -168,17 +167,6 @@ def _core(key: str, p: dict, seed: int, class_weight: str | None):
     if key == "gb_reg":
         return GradientBoostingRegressor(n_estimators=int(p["n_estimators"]), learning_rate=p["learning_rate"], max_depth=int(p["max_depth"]),
                                          subsample=p["subsample"], loss="huber", random_state=seed)
-    if key == "xgb_reg":
-        return xgb.XGBRegressor(n_estimators=int(p["n_estimators"]), learning_rate=p["learning_rate"], max_depth=int(p["max_depth"]),
-                                subsample=p["subsample"], colsample_bytree=p["colsample_bytree"], reg_lambda=p["reg_lambda"],
-                                n_jobs=n_jobs, random_state=seed, verbosity=0)
-    if key == "lgb_reg":
-        return lgb.LGBMRegressor(n_estimators=int(p["n_estimators"]), learning_rate=p["learning_rate"], num_leaves=int(p["num_leaves"]),
-                                 min_child_samples=int(p["min_child_samples"]), colsample_bytree=p["colsample_bytree"], reg_lambda=p["reg_lambda"],
-                                 subsample=0.8, subsample_freq=1, objective="huber", alpha=15.0, n_jobs=n_jobs, random_state=seed, verbose=-1)
-    if key == "mlp_reg":
-        return MLPRegressor(hidden_layer_sizes=(int(p["hidden"]), int(p["hidden"]) // 2), alpha=p["alpha"], max_iter=300,
-                            early_stopping=True, random_state=seed)
     raise KeyError(key)
 
 

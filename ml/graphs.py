@@ -132,17 +132,8 @@ def _boost_graphs(run, Xt, y, core, key) -> list[dict]:
     n = int(getattr(core, "n_estimators", None) or len(getattr(core, "estimators_", [])))
     ks = _checkpoints(n, 12)
 
-    def proba(k):
-        if key.startswith("xgb"):
-            return core.predict_proba(Xt, iteration_range=(0, k))[:, 1]
-        if key.startswith("lgb"):
-            return core.predict_proba(Xt, num_iteration=k)[:, 1]
-        return None
-    if key.startswith("gb"):
-        stages = list(core.staged_predict_proba(Xt))
-        P = [stages[k - 1][:, 1] for k in ks]
-    else:
-        P = [proba(k) for k in ks]
+    stages = list(core.staged_predict_proba(Xt))
+    P = [stages[k - 1][:, 1] for k in ks]
     pr = [average_precision_score(y, p) for p in P]
     lo = [log_loss(y, np.clip(p, 1e-4, 1 - 1e-4)) for p in P]
     best = int(ks[int(np.argmin(lo))])
@@ -191,14 +182,9 @@ def _reg_staged(run, Xt, y, core, key) -> list[dict]:
             done = k; out.append(rm(acc / k))
         return [{"id": "trees_rmse", "kind": "lines", "title": "Ensemble size vs unseen-test RMSE (bagging)", "xName": "number of trees", "yName": "RMSE (anomaly % points)", "x": ks,
                  "series": [{"name": "RMSE", "y": r4(out)}], "note": "More trees cut variance, then flatten."}]
-    if key.startswith(("gb_", "xgb_", "lgb_")):
+    if key.startswith("gb_"):
         n = int(getattr(core, "n_estimators", 100)); ks = _checkpoints(n, 12)
-        if key.startswith("gb"):
-            st = list(core.staged_predict(Xt)); P = [st[k - 1] for k in ks]
-        elif key.startswith("xgb"):
-            P = [core.predict(Xt, iteration_range=(0, k)) for k in ks]
-        else:
-            P = [core.predict(Xt, num_iteration=k) for k in ks]
+        st = list(core.staged_predict(Xt)); P = [st[k - 1] for k in ks]
         out = [rm(p) for p in P]
         return [{"id": "rounds_rmse", "kind": "lines", "title": "Boosting rounds vs unseen-test RMSE", "xName": "boosting rounds", "yName": "RMSE (anomaly % points)", "x": ks,
                  "series": [{"name": "RMSE", "y": r4(out)}], "note": f"Lowest RMSE near {ks[int(np.argmin(out))]} rounds. More rounds fit the noise."}]
@@ -237,17 +223,18 @@ def algorithm_graphs(run: dict, learning: bool = False) -> list[dict]:
     elif key.startswith(("rf_", "et_")):
         if task == "clf":
             g += _forest_graphs(run, Xt, y, core)
-    elif key.startswith(("gb_", "xgb_", "lgb_")) and task == "clf":
+    elif key.startswith("gb_") and task == "clf":
         g += _boost_graphs(run, Xt, y.astype(int), core, key)
     elif key == "knn_clf":
         g.append(_knn_graph(run, Xt, y.astype(int), core))
-    elif key == "mlp_clf" or key == "mlp_reg":
-        series = [{"name": "training loss", "y": r4(core.loss_curve_)}]
-        if getattr(core, "validation_scores_", None):
-            series.append({"name": "validation score", "y": r4(core.validation_scores_)})
-        g.append({"id": "mlp_loss", "kind": "lines", "title": "Neural network training curve", "xName": "epoch", "yName": "loss / score", "x": list(range(1, len(core.loss_curve_) + 1)), "series": series,
-                  "note": "Loss falls each epoch. Early stopping ends training when the validation score stops improving."})
-    elif key in ("voting_clf", "stack_clf") and task == "clf":
+    elif key == "poly_reg":
+        tf, ridge = core[0], core[-1]
+        names = tf.names(feats)
+        coef = np.ravel(ridge.coef_)
+        o = np.argsort(-np.abs(coef))[:15]
+        g.append({"id": "poly_coef", "kind": "bar", "title": "Polynomial model weights (standardised inputs)", "labels": [names[i] for i in o], "values": r4(coef[o]), "horizontal": True, "signed": True,
+                  "note": f"Squared and interaction terms exist only for the {len(tf.idx_)} features most correlated with the target: " + ", ".join(feats[i] for i in tf.idx_[:6]) + ("…" if len(tf.idx_) > 6 else "") + ". Terms like a*b are interactions, a^2 is curvature."})
+    elif key == "stack_clf" and task == "clf":
         curves = []
         for name, est in zip([n for n, _ in core.estimators], core.estimators_):
             pp = est.predict_proba(Xt)[:, 1]
@@ -267,7 +254,7 @@ def algorithm_graphs(run: dict, learning: bool = False) -> list[dict]:
             g.append(_importance(run))
         except Exception:
             pass
-    if learning and key not in ("svm_clf", "stack_clf", "voting_clf"):
+    if learning and key not in ("svm_clf", "stack_clf"):
         lc = _learning_curve(run)
         if lc:
             g.append(lc)

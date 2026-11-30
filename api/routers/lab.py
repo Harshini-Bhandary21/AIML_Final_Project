@@ -254,8 +254,8 @@ def run_detail(rid: str):
 
 
 # ---------------------------------------------------------------------------------------- preset models
-PRESETS = {"clf": ["logreg", "nb", "knn_clf", "dt_clf", "rf_clf", "et_clf", "gb_clf", "xgb_clf", "lgb_clf", "mlp_clf"],
-           "reg": ["linreg", "ridge", "lasso", "knn_reg", "dt_reg", "rf_reg", "gb_reg", "xgb_reg", "lgb_reg", "mlp_reg"]}
+PRESETS = {"clf": ["logreg", "nb", "knn_clf", "dt_clf", "rf_clf", "et_clf", "gb_clf"],
+           "reg": ["linreg", "ridge", "lasso", "knn_reg", "dt_reg", "rf_reg", "gb_reg", "poly_reg"]}
 
 
 def seed_presets() -> None:
@@ -299,7 +299,7 @@ def graphs(rid: str, learning: bool = False):
     if "_graphs" not in run:
         run["_graphs"] = G.algorithm_graphs(run, learning=False)
     if learning and not run.get("_learning"):
-        lc = G._learning_curve(run) if run["config"]["model"] not in ("svm_clf", "stack_clf", "voting_clf") else None
+        lc = G._learning_curve(run) if run["config"]["model"] not in ("svm_clf", "stack_clf") else None
         run["_learning"] = [lc] if lc else [{"id": "learning", "kind": "note", "title": "Learning curve", "note": "Not computed for this model (too slow to refit several times)."}]
     return {"run": {"id": rid, "label": get_run(rid)["label"] if rid != "champion" else "Champion (Random Forest)", "family": run["family"], "task": run["config"]["task"],
                     "test_years": run["test_years"], "metrics_test": run["metrics_test"]},

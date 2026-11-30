@@ -117,7 +117,7 @@ def tune(cfg: TrainConfig, df: pd.DataFrame, feats: list[str], log: Callable[[st
         return s
 
     rng = np.random.default_rng(cfg.seed)
-    tuned = [s for s in specs if s["name"] not in ("n_estimators", "max_depth") or cfg.model in ("dt_clf", "dt_reg", "gb_clf", "gb_reg", "xgb_clf", "xgb_reg")]
+    tuned = [s for s in specs if s["name"] not in ("n_estimators", "max_depth") or cfg.model in ("dt_clf", "dt_reg", "gb_clf", "gb_reg")]
     tuned = tuned[:4]
     if cfg.tuner == "grid":
         grids = []

@@ -19,7 +19,7 @@ REASONS = {
     "impute": "Most scikit-learn models cannot read NaN. Median keeps the middle of a skewed distribution; KNN borrows from similar district-seasons; "
               "the iterative imputer predicts each missing value from the other columns (an ML model).",
     "winsorise": "Capping the extreme 1% on each side limits the pull of a few freak values on distance- and gradient-based models (trees do not need it).",
-    "scale": "Distance and gradient based models (KNN, SVM, MLP, logistic regression) need features on comparable scales; trees ignore scaling.",
+    "scale": "Distance and gradient based models (KNN, SVM, polynomial/logistic regression) need features on comparable scales; trees ignore scaling.",
 }
 
 

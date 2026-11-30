@@ -15,8 +15,8 @@ and the weak spots are reported, not hidden.
 | Dev test 2005–2015 (forward-chaining) | ROC-AUC 0.812, PR-AUC 0.446 (base rate 0.139); at P ≥ 0.20: recall 78 %, precision 29 %, 37 % of districts flagged |
 | **Unseen 2016–2022** | ROC-AUC 0.728 (95 % CI 0.70–0.76), PR-AUC 0.205 (base rate 0.097); at P ≥ 0.20: recall 47 %, precision 21 %, false-alarm rate 19 % |
 | CV (RF, PR-AUC) | random hold-out 0.55, K-Fold 0.64, Stratified 0.64, Group-by-district 0.64, **Group-by-year 0.43, forward-chaining 0.44** |
-| Model ladder on unseen years (PR-AUC) | LightGBM 0.219, RF 0.212, MLP 0.212, GB 0.211, XGB 0.211, ExtraTrees 0.202, LogReg 0.199, Decision Tree 0.169, Naive Bayes 0.128 |
-| Tuning | Optuna on XGBoost: 0.211 → 0.210 on unseen years (no gain) |
+| Model ladder on unseen years (PR-AUC) | RF 0.212, Gradient Boosting 0.211, ExtraTrees 0.202, LogReg 0.199, Decision Tree 0.169, Naive Bayes 0.128 |
+| Tuning | Optuna on Gradient Boosting: 0.211 → 0.211 on unseen years (no gain) |
 | Regression of anomaly % | R² between −0.13 (linear) and +0.02 (RF) on unseen years: essentially unpredictable |
 | Imputation test (RMSE, std units) | median 1.06, KNN 0.81, iterative (ML) 0.40 |
 | PCA / clustering | 8 components hold 90 % of the variance of 27 stage features; K-means silhouette peaks at k = 3 (0.364) |
@@ -31,7 +31,7 @@ and the weak spots are reported, not hidden.
 
 **4. Why is performance lower on 2016–2022 than 2005–2015?** ROC-AUC 0.73 vs 0.81, recall 47 % vs 78 %. I do not know the cause for certain. Plausible: a different era (irrigation expansion, new varieties, policy), a lower failure rate (9.7 % vs 13.9 %), and district yields from a different source (DES instead of ICRISAT). I report it as a limitation; I did not tune on it.
 
-**5. Why Random Forest and not XGBoost?** RF was chosen on 2000–2004 validation years, before the holdout was touched. On the holdout the two are not significantly different on PR-AUC (paired-bootstrap CI of the difference −0.008 to +0.017 includes 0); at the fixed 0.20 threshold XGBoost makes more correct decisions (McNemar p = 0.03). Switching now would leak the test set into the choice.
+**5. Why Random Forest and not Gradient Boosting?** RF was chosen on 2000–2004 validation years, before the holdout was touched. On the holdout the two are not significantly different on PR-AUC (0.205 vs 0.211; paired-bootstrap CI of the difference −0.007 to +0.018 includes 0; McNemar p = 0.86 at the 0.20 threshold). Switching now would leak the test set into the choice.
 
 **6. Why does Random Forest work here?** Bagging averages many decorrelated trees, so variance falls (Var = ρσ² + (1−ρ)σ²/B); trees need no scaling, tolerate correlated and skewed features, and capture interactions such as "dry spell × low irrigation".
 
@@ -59,7 +59,7 @@ and the weak spots are reported, not hidden.
 
 **18. How is ₹ at risk computed?** P(failure) × typical drop if failing (from a second RF trained on failed seasons only) × normal yield × area × price. Default price is the 2025-26 MSP for common paddy (₹2,369/quintal) and is editable — check the currently notified MSP.
 
-**19. Why deploy on Hugging Face Spaces?** It is free with 2 vCPU / 16 GB RAM, enough to train XGBoost and compute SHAP live; very small free tiers would likely run out of memory and static hosts cannot run scikit-learn. One Docker image serves API and UI from one URL.
+**19. Why deploy on Hugging Face Spaces?** It is free with 2 vCPU / 16 GB RAM, enough to train the models and compute SHAP live; very small free tiers would likely run out of memory and static hosts cannot run scikit-learn. One Docker image serves API and UI from one URL.
 
 **20. How does it scale?** Prediction is one forest evaluation (≈ 50–250 ms). Training is isolated in a queue (2 concurrent jobs, 90 s cap, per-IP rate limit, cached by config hash). The API is stateless apart from an in-process run store; for real scale move that and the feedback table to Redis/Postgres and run several replicas.
 
