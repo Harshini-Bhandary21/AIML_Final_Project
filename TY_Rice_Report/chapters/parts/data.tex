@@ -1,0 +1,42 @@
+\subsection{Sources}
+We joined four public sources (Table~\ref{tab:src}). District names change over time, so we matched every district to the 2021 map. The weather of a district is the average of the grid cells that fall inside its outline.
+
+\begin{table}[H]\centering
+\caption{Data sources}\label{tab:src}
+\begin{tabularx}{\textwidth}{l X l}\toprule
+\hd{Source} & \hd{What we took from it} & \hd{Licence}\\\midrule
+ICRISAT District Level Database \cite{icrisat} & District figures for rice area, output, yield and irrigated share, 1990--2015 & CC BY 4.0\\
+DES Crop-wise APY \cite{apy} & District rice yield, 2016--2022 & Govt.\ open data\\
+IMD gridded data \cite{imd} & Daily rain (0.25$^\circ$) and temperature (1$^\circ$), up to 31 Oct 2026 & IMD terms\\
+geoBoundaries \cite{geob} & District and state outlines (2021) & ODbL 1.0\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Size of the Data and the Label}
+The table has 17,760 rows (480 districts in 20 states, 1990 to 2026) and 127 columns. Of these rows, 10,774 (years 1995 to 2022) have a known yield and so a label. The first labelled year is 1995 because the reference yield needs earlier years. Rows for 2023 to 2026 have weather but no published yield, so we use them only for forecasts. The final model uses 79 of the columns as inputs.
+
+For each district and year we first calculate a \emph{reference yield}: the average of the best five of the previous seven years. Only past years are used. The yield change is
+\[
+\text{anomaly}\,(\%) = \frac{\text{yield} - \text{reference}}{\text{reference}}\times 100 .
+\]
+A season is a \textbf{failure} (label 1) if the anomaly is $-20\%$ or lower. For example, a district with a reference of 2,000~kg/ha that harvests 1,500~kg/ha has an anomaly of $-25\%$ and counts as a failure. In all, 1,479 of the 10,774 labelled seasons (13.7\%) are failures.
+
+\subsection{Growth Stages and Weather Features}
+We cut the season into four stages with fixed dates (Table~\ref{tab:stages}). For every stage we computed ten weather numbers: total rain, rainy days (at least 2.5~mm), heavy-rain days (at least 64.5~mm), longest dry spell, mean highest and lowest temperature, hot days (35$^\circ$C or more), warm nights (25$^\circ$C or more), growing degree days and water balance (rain minus the water the air can take away). The late stage ends after the warning date, so the model does \textbf{not} use it. Using it would be cheating, because that weather is not known on 15 September.
+
+\begin{table}[H]\centering
+\caption{Growth stages used for the weather features}\label{tab:stages}
+\begin{tabular}{llp{6cm}}\toprule
+\hd{Stage} & \hd{Dates} & \hd{What the crop is doing}\\\midrule
+Pre-season & 1--30 June & Nursery, start of the monsoon\\
+Early & 1--31 July & Transplanting and tillering\\
+Mid & 1 Aug--15 Sep & Panicle formation and flowering\\
+Late & 16 Sep--31 Oct & Grain filling (not used)\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Drought Index (SPEI)}
+Raw rain is hard to compare between a dry district and a wet one, so we also use the Standardised Precipitation--Evapotranspiration Index (SPEI) \cite{spei}. We take the water balance $D = P - \text{PET}$, where $P$ is rain and PET is the water the air can take from the soil (from the Hargreaves formula, which needs only temperature). We fit a log-logistic curve to each district's own values from 1990 to 2004 and convert the result to a normal score. A value of $-1$ or lower points to a drought in \emph{that} district. The 1990--2004 years are a fixed yardstick for every later year, so no test year can leak into it.
+
+\subsection{Other Inputs}
+Besides weather, the model sees the yield change of the last three years, how many earlier years failed, how much yields usually swing, the irrigated share and the sown area of the year before, state averages of the same season's weather, the average of the five nearest districts, products of irrigation gap and weather stress, and a climate zone from K-means clustering (climate only, never yield). Every history feature uses strictly earlier years.

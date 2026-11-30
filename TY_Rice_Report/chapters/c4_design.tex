@@ -1,0 +1,79 @@
+\chapter{System Design}
+
+\section{System Architecture}
+The design follows four goals: each step of the workflow has its own page; the same code serves the web application and the notebook, so numbers match everywhere; the system runs on a free server, which means small data files and limits on training time; and nothing may let future information leak into a past prediction. Figure~\ref{fig:arch} shows the four layers. The browser talks only to the API layer, which calls the machine learning package. That package reads small prepared files and never touches the raw data.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=4mm,>=Stealth,
+ layer/.style={draw,rounded corners,text width=0.82\textwidth,minimum height=10mm,align=center,font=\small,inner sep=3pt}]
+\node[layer,fill=green!12](l1){\textbf{Presentation layer} -- React pages, ECharts charts, KaTeX formulas, map, three-language advice};
+\node[layer,fill=blue!8,below=of l1](l2){\textbf{API layer (FastAPI)} -- routes for data, lab, predict and ops; job queue with progress stream; rate limit};
+\node[layer,fill=blue!8,below=of l2](l3){\textbf{Machine learning layer (\texttt{ml/})} -- features, models, cross-validation, training, evaluation, SHAP, advice, drift, fairness};
+\node[layer,fill=orange!15,below=of l3](l4){\textbf{Data layer (\texttt{data/})} -- panel table, daily weather, trained model, hold-out predictions, map outlines};
+\draw[<->](l1)--(l2);\draw[<->](l2)--(l3);\draw[<->](l3)--(l4);
+\end{tikzpicture}
+\caption{Layers of the system architecture}\label{fig:arch}
+\end{figure}
+
+\section{Block Diagram}
+Figure~\ref{fig:block} shows how data moves from the public sources to the user. The first three blocks run once on a development machine. The rest run inside the server.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=5mm,>=Stealth,
+ box/.style={draw,rounded corners,fill=blue!8,minimum height=10mm,minimum width=22mm,align=center,font=\footnotesize},
+ srcn/.style={draw,rounded corners,fill=orange!15,minimum height=10mm,minimum width=22mm,align=center,font=\footnotesize},
+ outn/.style={draw,rounded corners,fill=green!12,minimum height=10mm,minimum width=22mm,align=center,font=\footnotesize}]
+\node[srcn](a){Yields\\IMD weather\\boundaries};
+\node[box,right=of a](b){Match districts\\build panel};
+\node[box,right=of b](c){Stage features\\SPEI, history};
+\node[box,below=of c](d){Train and test\\forward in time};
+\node[outn,left=of d](e){Model and\\data files};
+\node[box,left=of e](f){FastAPI\\server};
+\node[outn,below=of f](g){React\\pages};
+\node[srcn,right=of g](h){User inputs\\what-if};
+\draw[->](a)--(b);\draw[->](b)--(c);\draw[->](c)--(d);\draw[->](d)--(e);\draw[->](e)--(f);\draw[->](f)--(g);\draw[->](h)--(g);\draw[->](g.north east)--++(0,3mm)-|(f.south east);
+\end{tikzpicture}
+\caption{Block diagram: from raw data to the user's screen}\label{fig:block}
+\end{figure}
+
+\section{Data and API Design}
+The application ships with eight small prepared files (about 31~MB in all): the panel table with one row per district and year (6.6~MB), daily rain and temperature from 15 May to 30 November for every year 1990--2026 (14.0~MB), the trained classifier and severity regressor (9.3~MB), the forward-chaining predictions for 2005--2022, the SPEI curve parameters, two map outline files and a small file with the feature list, thresholds, scores and data hash.
+
+The server exposes JSON routes grouped by the workflow step they serve: data and statistics (\texttt{/api/meta}, \texttt{/api/stats}, \texttt{/api/explore/\{chart\}}), preparation (\texttt{/api/prep/*}), split comparison (\texttt{/api/cv/compare}), training with a progress stream (\texttt{/api/train}, \texttt{/api/jobs/\{id\}/stream}), evaluation (\texttt{/api/evaluate/\{run\}}, \texttt{/api/compare}, \texttt{/api/explain/\{run\}}), prediction (\texttt{/api/predict}, \texttt{/api/predict/batch}, \texttt{/api/map/risk}, \texttt{/api/scenario/national}) and monitoring (\texttt{/api/monitor/*}, \texttt{/health}, \texttt{/metrics}). Inputs are checked with typed request models, so a wrong value gets a clear error code instead of a crash.
+
+\section{Flow of a Prediction Request}
+When a user presses ``Check my crop'':
+\begin{enumerate}
+\item the browser sends the district and year, the field details (sowing date, variety, irrigation, area and price), the language and any what-if values;
+\item the server finds the stored row of that district and year and keeps its history and state context;
+\item it cuts the daily weather into four stages shifted by the sowing date and variety length, applies any what-if change, and recomputes the ten stage numbers, the SPEI, the z-scores and the interaction features;
+\item it runs the Random Forest for the chance of failure and the second forest for the typical drop;
+\item it computes SHAP values, turns the largest risk-raising ones into sentences, applies the action rules and works out the expected loss;
+\item the browser draws the gauge, reasons, actions, weather against normal and the history of the district.
+\end{enumerate}
+
+\section{Job Queue Design}
+Training can take many seconds, so it must not block the server. A job manager keeps a pool of two worker threads. A new training request is checked against a hash of its settings, and if the same settings were trained before, the stored run is returned at once. Otherwise the job is queued, and every status message and tuning trial is stored as an event that the browser reads as a stream, with polling as a fallback. A finished run keeps its trained model, which the Evaluate page can reuse. We keep only the newest 60 runs and drop any run older than 24 hours, so memory stays bounded on a small server.
+
+\section{User Interface Design}
+The sidebar follows the machine learning workflow, from understanding the data to using the model (Table~\ref{tab:pages}). A progress bar shows which pages were visited, every page opens with a short sentence on what it does and why, a command palette jumps to any page, and a dark theme is available.
+
+\begin{table}[H]\centering
+\caption{Pages of the application}\label{tab:pages}
+\begin{tabularx}{\textwidth}{l l X}\toprule
+\hd{Page} & \hd{Step} & \hd{What it does}\\\midrule
+Home & -- & Problem, live 2026 risk map, short story of the season\\
+Dataset & A & Sources and a data dictionary computed from the table\\
+Statistics & B & 17 descriptive measures with short written readings\\
+Explore & C & Seven kinds of charts; CSV export for BI tools\\
+Prepare & D & Cleaning switches, three fillers, PCA and clustering\\
+Split \& CV & E & The six strategies side by side\\
+Classification, Regression & F & 9 classifiers and 11 regressors, three tuners, graphs for each algorithm, formulas\\
+Evaluate & G & Confusion matrix, threshold slider, curves, calibration, intervals and SHAP\\
+Predict & -- & Single-district check, national what-if, cost settings, CSV scoring and feedback\\
+Deploy \& Ethics & H & Health, metrics, drift, fairness and a model card\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Deployment Design}
+One Docker image holds the FastAPI server and the built React files. The back end runs on Render. The front end is hosted on Vercel, which forwards calls to \texttt{/api}, \texttt{/health} and \texttt{/metrics} to the Render address. GitHub Actions runs the tests and the front-end build on every push, and a scheduled job pings the server every 30 minutes so that a free server does not sleep before a demo. One server worker is used on purpose, because the job queue and the run store live in one process, which keeps the system simple on a free host.

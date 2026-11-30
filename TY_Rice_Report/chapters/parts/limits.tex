@@ -1,0 +1,21 @@
+\subsection{Limits of the Work}
+\begin{itemize}
+\item \textbf{Modest skill on new years.} On 2016--2022 the model catches 47\% of failures at the Amber threshold, with 21\% of alerts correct. It is a screening aid, not a verdict, and we have not proved why the skill dropped (Section~\ref{sec:why}).
+\item \textbf{Rare events.} Only 287 failures fall in 2016--2022, which is not enough to learn from by itself, so the model leans on the long history from 1990.
+\item \textbf{District level only, and missing causes.} A district average hides small farms and local floods, and we have no soil, pest, flood-duration, seed or market data.
+\item \textbf{Fixed stage dates.} The model learned calendar stages, so a moved sowing date is an approximation.
+\item \textbf{Label lag.} Yields for 2023--2026 are not published, so forecasts for these years cannot yet be scored.
+\item \textbf{Stored weather precision.} Daily weather is stored in half-precision to keep the app small, so recomputed drought values can differ by about 0.1 from the training table.
+\item \textbf{Normal period.} The drought index uses 1990--2004 as a fixed ruler. In a warming climate this can make a recent season seem drier than it really was. For display only, the Home page sets 2026 against the 2006--2025 average.
+\item \textbf{Weak regression.} How big a drop will be cannot be predicted.
+\end{itemize}
+
+\subsection{Ethical Points}\label{sec:ethics}
+\begin{itemize}
+\item \textbf{Over-trust.} A warning must never be the only reason to deny a claim, a loan or relief. The app says it advises and that a person decides.
+\item \textbf{Unequal costs.} A farmer loses far more from a missed failure than an officer does from a false alarm. This is why the threshold can be set by cost.
+\item \textbf{Uneven performance.} Recall differs between irrigation groups and between states, and the Deploy page shows these gaps openly.
+\item \textbf{Privacy.} No personal data is collected. The feedback form stores district, year and outcome and nothing else.
+\item \textbf{Access.} The advice is available in English, Hindi and Marathi, but a farmer without a smartphone is still out of reach, so the tool is meant for officers and extension workers first.
+\item \textbf{Data terms.} The weather data follows IMD's terms of use, and the other sources are open licences (Section~\ref{sec:data}).
+\end{itemize}

@@ -1,0 +1,70 @@
+\chapter{Results and Discussion}
+
+\section{Experimental Set-Up}
+All numbers in this chapter come from the code in the repository. Model scores follow the forward-in-time protocol of Section~\ref{ch:split}: development years 2005--2015 and unseen years 2016--2022, with fixed random seeds. Timings were measured on one Windows laptop with the server running as a single process. The screenshots were taken from the running application.
+
+\section{Results of Data Exploration}\label{sec:eda}
+\input{chapters/parts/eda}
+
+\section{Model Performance}\label{sec:perf}
+\input{chapters/parts/perf}
+
+\subsection{Confusion Matrix on the Unseen Years}
+Table~\ref{tab:cm} shows the decisions of the final model at the Amber threshold of 0.20 on the 2,948 district-seasons of 2016--2022. It flags 635 of them: 134 were real failures and 501 were false alarms. It misses 153 failures.
+
+\begin{table}[H]\centering
+\caption{Confusion matrix at threshold 0.20 on 2016--2022}\label{tab:cm}
+\begin{tabular}{l r r}\toprule
+ & \hd{Predicted normal} & \hd{Predicted failure}\\\midrule
+\textbf{Actually normal} & 2,160 (true negative) & 501 (false alarm)\\
+\textbf{Actually failed} & 153 (missed failure) & 134 (true positive)\\\bottomrule
+\end{tabular}
+\end{table}
+
+Recall is $134/287 = 47\%$, precision is $134/635 = 21\%$, specificity is 81.2\% and the F1 score is 0.29. Plain accuracy is 77.8\%, which is \emph{lower} than the 90.3\% that a model scores by always saying ``no failure''. This is why we judge the model by PR-AUC (0.205 against 0.097 for chance) and by recall, not by accuracy. The forest also fits its training rows almost perfectly (PR-AUC 0.90) but reaches only 0.43 to 0.44 on a new year, which is the price of a noisy label and another reason not to trust a random split.
+
+\section{Application Screenshots}
+Figures~\ref{fig:s-eval} and~\ref{fig:s-pred} show the running application. The Home page shows the live 2026 forecast of 19 Red, 114 Amber and 347 Green districts. The other pages (Home, Dataset, Explore, Split \& CV, Classification and Deploy \& Ethics) are described in Table~\ref{tab:pages}; their screenshots are kept with the project files.
+
+\shot{evaluate.png}{Evaluate page (step G): the champion model on the unseen years 2016--2022 with a threshold slider, confusion matrix, ROC, precision-recall and calibration curves, and the warning that accuracy misleads.}{fig:s-eval}{0.7}
+
+\shot{predict.png}{Predict page: a prediction for Durg, Chhattisgarh in 2026 for a 2-hectare field. It shows an 8\% chance of failure (Low risk), the money at risk, the reasons, the actions, a district map and the SHAP bars.}{fig:s-pred}{0.7}
+
+\section{System Performance}
+Table~\ref{tab:speed} gives the measured speed. The prediction route includes the weather rebuild, both forests and the SHAP explanation. A normal prediction meets requirement NFR1 (95th percentile under 0.6~s). A what-if prediction with a new sowing date and variety needs more work and is slightly above 0.6~s, which is still fine for an interactive page. Training the standard models with default settings on years up to 2015 took 0.2~s for logistic regression, 2.2~s for Extra Trees, 6.8~s for Random Forest and 15.6~s for Gradient Boosting (measured while the server did other background work), all inside the 90-second limit.
+
+\begin{table}[H]\centering
+\caption{Measured response times on one laptop (milliseconds)}\label{tab:speed}
+\begin{tabularx}{\textwidth}{X r r r}\toprule
+\hd{Action} & \hd{Median} & \hd{95th pct} & \hd{Runs}\\\midrule
+Prediction for a random district, default inputs & 318 & 363 & 60\\
+Prediction with a new sowing date, long variety and what-if weather & 562 & 626 & 30\\
+Risk map for 2026 (cached) & 7 & 9 & 20\\
+National scenario (rain $-20\%$, warming $+1^\circ$C), 480 districts & 180 & 182 & 8\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Comparison with Existing Approaches}
+Table~\ref{tab:cmp} compares our system with the way crop loss is assessed today and with the yield-estimation studies we reviewed. The comparison is about design and purpose, not about a score, because the studies use different crops, regions and data.
+
+\begin{table}[H]\centering
+\caption{Comparison of approaches}\label{tab:cmp}
+\begin{tabularx}{\textwidth}{l X X X}\toprule
+\hd{Aspect} & \hd{Crop-cutting assessment \cite{pmfby}} & \hd{Yield-estimation studies \cite{thulasi2026,augustin2025,liu2026,zou2026}} & \hd{This system}\\\midrule
+When the answer comes & After harvest & After the season, or in season for some & On 15 September, weeks before harvest\\
+Output & Measured yield of an area & A yield estimate & Chance of failure, reasons, actions, money at risk\\
+Forward-in-time test & Not applicable & Reported in several & Yes, two periods shown\\
+Explanations & Not applicable & SHAP in some & SHAP turned into sentences in three languages\\
+What-if weather & No & Not the focus & Yes\\
+Form & Field work & Research paper & Open web application\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Against simple baselines on the unseen years, a model that never predicts failure has a PR-AUC equal to the failure rate, 0.097. Under the same protocol (training up to 2015, testing on 2016--2022), logistic regression reaches 0.199 and the Random Forest 0.212 (Figure~\ref{fig:cv}(b)); the deployed forest, which uses forward chaining, reaches 0.205 (Table~\ref{tab:main}). The models are about twice as good as chance, and the Random Forest is only a little better than the simplest model. We keep the forest because it is stronger on the older years (PR-AUC 0.446) and because SHAP explains it exactly.
+
+\section{Discussion}
+\paragraph{What worked.} The stage-wise weather features, the drought index, and the history and state context together give a model that ranks districts better than chance in every test period. Testing forward in time showed that random splits overstate the skill by about 0.2 in PR-AUC.
+
+\paragraph{What did not work.} Predicting how big a yield change will be is not possible with this data: seven of the eight regressors we trained are worse than a constant guess. Careful tuning and complex models gave no gain, so the limit is the information in the data and not the algorithm. The skill drops in the newest years, and the chances are a little too high in both periods.
+
+\paragraph{What it means for use.} The tool is good for choosing where to look first. At the 0.20 threshold an officer who visits the flagged fifth of districts will find about half of the failures. It is not good enough to settle a claim. Results also differ by state: in Uttar Pradesh, for example, the failure rate in 2016--2022 is low (1.6\%) and the model catches few of the failures there (recall 0.125 on very few cases), so state-level results should be read with care.

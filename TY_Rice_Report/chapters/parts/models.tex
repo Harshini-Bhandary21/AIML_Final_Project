@@ -1,0 +1,12 @@
+\subsection{The Line-Up}
+The application trains 9 classifiers and 11 regressors on the same table. The classifiers are logistic regression, Gaussian Naive Bayes, K-nearest neighbours, SVM (RBF kernel), a decision tree, Random Forest, Extra Trees, Gradient Boosting and a stacking ensemble (logistic regression, Random Forest and Gradient Boosting combined by a logistic regression). The regressors are linear regression, ridge, lasso, elastic net, polynomial regression, K-nearest neighbours, SVR, a decision tree, Random Forest, Extra Trees and Gradient Boosting, and they predict the yield change in percent.
+
+\subsection{Why a Random Forest}
+A Random Forest averages many trees that differ from each other. Each tree is built from a random draw of rows, and at every split it may use only a random 20\% of the features. Averaging cuts the variance that makes a single tree unstable:
+\[
+\operatorname{Var}(\hat f)=\rho\sigma^2+\frac{1-\rho}{B}\sigma^2 ,
+\]
+where $B$ is the number of trees and $\rho$ is the correlation between them. The forest needs no scaling, copes with skewed and strongly correlated inputs, and can pick up combinations such as ``long dry spell and low irrigation''. The final settings are 500 trees, at least 10 rows per leaf and 20\% of the features at each split, chosen on the 2000--2004 validation years before any later year was looked at. A second Random Forest, trained only on failed seasons, predicts \emph{how bad} a failure would be, and we use it for the money estimate in Section~\ref{ch:explain}.
+
+\subsection{Tuning and Imbalance}
+The application offers grid search, random search and Optuna. All three judge each trial on later years inside the training period, so the test years cannot affect them. Optuna on Gradient Boosting gave no gain on the unseen years: the PR-AUC stayed at 0.211 in the team's own check, and a second run that fitted only two trials inside the 90-second limit gave 0.207 against 0.211 untuned. We report this as it is. The app also offers class weights and SMOTE, but the final model uses neither. We pick the alert threshold by cost instead (Section~\ref{ch:explain}).

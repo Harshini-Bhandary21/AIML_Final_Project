@@ -1,0 +1,38 @@
+{
+ "worst_year": [
+  2002,
+  0.3983286917209625
+ ],
+ "best_year": [
+  2014,
+  0.04086538404226303
+ ],
+ "corr": {
+  "mid_dry_spell": -0.083,
+  "mid_heat_days": -0.061,
+  "mid_tmax": -0.044,
+  "irrig_lag": -0.017,
+  "hist_fail": 0.007,
+  "pre_rain": 0.069,
+  "early_rain": 0.086,
+  "mid_rain": 0.106,
+  "mid_spei": 0.107,
+  "mid_rainy_days": 0.108,
+  "cum_mid_spei": 0.131,
+  "lag_anom": 0.189
+ },
+ "importance": {
+  "mean_anom_3y": 0.022,
+  "te_state_anom": 0.022,
+  "st_lag_anom": 0.023,
+  "st_cum_mid_spei": 0.028,
+  "lag_anom": 0.029,
+  "lag_yield_rel": 0.03,
+  "ix_state_gap": 0.031,
+  "hist_fail": 0.031,
+  "st_mid_spei": 0.035,
+  "hist_sd": 0.045,
+  "te_state_fail": 0.049,
+  "st_z_mid_rain": 0.051
+ }
+}

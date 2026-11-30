@@ -1,0 +1,32 @@
+\chapter{Introduction}
+
+\section{Background}
+India grows rice on more than 40 million hectares. The kharif crop is sown in June and harvested in October or November, and it lives on the monsoon. Rain in July and August matters most, because the plant needs water when it forms its panicle and when it flowers. A long dry spell or a run of very hot days at that time can cut the yield of a whole district. The loss is shared by many people: farmers lose income, banks and insurers must pay, and the government has to plan relief.
+
+Crop insurance under the Pradhan Mantri Fasal Bima Yojana (PMFBY) pays when the yield falls below an agreed share of a reference yield \cite{pmfby}. The same idea gives a clear definition of a bad season, and we use it in this project.
+
+District yields come out only after a long delay. Today the newest district yields we could find are for 2022, so an officer cannot wait for them to learn where a bad season is coming. Weather data, on the other hand, is available every day. This gap between early weather and late yield figures is the reason a warning system is useful. Earlier studies have used weather, soil and satellite images to estimate crop yield \cite{thulasi2026,augustin2025,liu2026}. We change the question: instead of the exact yield, which turned out to be mostly noise, we ask a yes-or-no question that a person can act on. Will this district fail this year?
+
+\section{Motivation}
+Three things pushed us to take up this problem. First, a few weeks of warning is enough to send field officers to the right districts and to prepare insurance claims. Second, yields, daily weather and district maps are all public, so we could build the whole system without paying for data. Third, many projects report a high score from a random split of the data, and we wanted to see how much of that score survives when the model is tested on later years, the way it would be used in real life.
+
+\section{Problem Statement}
+Use only what is already known on 15 September (weather up to that day, the past yields of the district, its irrigation and the nearby districts) to predict whether the rice yield will end up under 80\% of the reference yield. Then turn the answer into advice that a field officer can use.
+
+\section{Objectives}
+\begin{enumerate}
+\item Build one clean table of district yields, weather and history, with a label that follows the insurance rule.
+\item Study the data with statistics and charts, and note what each chart shows.
+\item Prepare the data without leaking any future information into the past.
+\item Compare several ways of splitting data and show which ones give honest scores.
+\item Train and compare 9 classifiers and 11 regressors, and choose a final model.
+\item Test the final model on years it has never seen, using several metrics.
+\item Explain single predictions and turn them into advice.
+\item Put everything in a web application with monitoring, and discuss its limits and ethics.
+\end{enumerate}
+
+\section{Scope}
+The system works at district level, not field level. It covers kharif rice only. It does not know about soil, pests, floods or market prices. It gives advice and leaves the decision to people. No one should refuse a loan or an insurance claim on its word alone.
+
+\section{Organisation of the Report}
+Chapter 2 reviews related work. Chapter 3 lists the requirements. Chapter 4 gives the system design. Chapter 5 describes the data, the methods and the modules we built. Chapter 6 presents results with screenshots and compares the system with existing approaches. Chapter 7 gives the conclusion, the limits and the future scope. The References and the Appendices follow.

@@ -1,0 +1,58 @@
+\chapter{Literature Survey}
+
+\section{Purpose of the Survey}
+We read ten works: five recent studies on predicting crop yield or crop loss, and five that describe methods we use or mistakes we wanted to avoid. We also looked at how crop losses are measured today. The survey tells us what we can reuse and where our project is different.
+
+\section{Existing Practice for Crop-Loss Assessment}
+Under PMFBY, the loss of a crop in an area is settled with yield data from crop-cutting experiments and with the reference yield of earlier years \cite{pmfby}. This is a sound way to measure what really happened, but it can only be done after the harvest. A tool that warns during the season does not replace this process. It helps officers get ready for it.
+
+\section{Studies on Crop Yield and Crop Loss}
+
+\subsection{Thulasi et al.\ (2026)}
+This is the base paper of our project \cite{thulasi2026}. It builds crop-yield models under climate variability from weather features cut by growth stage, the SPEI drought index and tree-based models, and it explains the results with SHAP. We took the same stage-wise view of the season, the drought index and the use of SHAP.
+
+\subsection{Augustin et al.\ (2025)}
+Augustin and co-authors compare several machine-learning models for crop yield from climate, soil and satellite inputs \cite{augustin2025}. They stress validation that respects time, explanation with SHAP and a forecast made early in the season. These points guided our forward-in-time testing and our early warning date.
+
+\subsection{Liu et al.\ (2026)}
+Liu and co-authors estimate rice yield at county level from weather, satellite and soil data, with growth-stage windows and zones, and they test by leaving one year out \cite{liu2026}. Their windows are close to our four stages, and their zones match our climate-based district groups.
+
+\subsection{Zou et al.\ (2026)}
+Zou and co-authors estimate county-level corn yield with a transformer network that knows about crop phases, and they use forward-chaining validation inside the season \cite{zou2026}. We did not use a deep network, because our table is small and noisy, but we kept their time-ordered testing.
+
+\subsection{Gu et al.\ (2025)}
+Gu and co-authors examine how SPEI drought relates to crop loss \cite{gu2025}. This supports our use of SPEI as a main weather signal.
+
+\section{Papers on Methods and Good Practice}
+Vicente-Serrano, Beguer\'ia and L\'opez-Moreno defined the SPEI \cite{spei}, which turns the balance between rain and the water the air can take away into a standard score. Because the score is relative to the place, it can compare a dry district and a wet one. Breiman introduced the Random Forest \cite{breiman}, which averages many trees built on random parts of the rows and features. It needs no scaling and copes with correlated inputs, which suits our weather table. Lundberg and Lee proposed SHAP \cite{shap}, which shares a prediction among the inputs using game theory and is exact for trees. Kapoor and Narayanan found that leakage, where test information slips into training, is a common cause of results that cannot be repeated \cite{kapoor2023}; this made us list every possible leak in our data (Section~\ref{ch:prep}). Grinsztajn, Oyallon and Varoquaux found that tree models stay strong on table data \cite{grinsztajn2022}, which agrees with our result: the tree ensembles scored highest in our tests, while the single decision tree and Naive Bayes scored lowest.
+
+\section{Comparison of the Reviewed Works}
+\begin{table}[H]\centering
+\caption{Comparison of the reviewed works and what we took from each}\label{tab:lit}
+\begin{tabularx}{\textwidth}{l X X}\toprule
+\hd{Work} & \hd{Main idea} & \hd{Used in our project}\\\midrule
+Thulasi et al.\ \cite{thulasi2026} & Stage-wise weather, SPEI, trees and SHAP & Base design\\
+Augustin et al.\ \cite{augustin2025} & Compare models; time-aware validation; early forecast & Forward-in-time testing\\
+Liu et al.\ \cite{liu2026} & Growth-stage windows and zones; leave-one-year-out & Stage windows; climate zones\\
+Zou et al.\ \cite{zou2026} & Phase-aware transformer; forward chaining in season & Time-ordered testing\\
+Gu et al.\ \cite{gu2025} & How SPEI drought relates to crop loss & SPEI as a main signal\\
+Vicente-Serrano et al.\ \cite{spei} & Definition of SPEI & Drought score per district\\
+Breiman \cite{breiman} & Random Forest & Final model\\
+Lundberg and Lee \cite{shap} & SHAP & Reasons for each warning\\
+Kapoor and Narayanan \cite{kapoor2023} & Leakage causes false results & Leakage checklist\\
+Grinsztajn et al.\ \cite{grinsztajn2022} & Trees stay strong on tables & Tree ensembles\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Critical Analysis}
+Three points stand out. First, the works use different testing styles (leave-one-year-out, forward chaining, time-aware splits). All are fair, but they are not the same test, so scores from different papers cannot be put side by side; we compare scores only inside our own protocol. Second, the target is usually a yield value, but an officer who must decide where to go next needs a yes-or-no signal, and we found that the exact size of a yield drop is close to unpredictable from weather. Third, SHAP shows which inputs pushed a prediction, but few works go on to say what a farmer or an officer should do, so we added fixed, human-written actions and a money estimate.
+
+\section{Research Gap}
+The works above mostly aim to estimate a yield value. Our project fills these gaps:
+\begin{enumerate}
+\item \textbf{A decision label} that follows the insurance rule and answers the question an officer can act on.
+\item \textbf{Honest numbers for two periods:} 2005--2015 and the unseen years 2016--2022, with an explanation of why random splits mislead.
+\item \textbf{Live what-if answers:} the user can change the sowing date, the variety, the irrigation or the weather, and the application scores again.
+\item \textbf{From number to action:} reasons, simple actions in three languages and the money at risk.
+\item \textbf{One open application} that runs the whole workflow, from data to monitoring.
+\end{enumerate}

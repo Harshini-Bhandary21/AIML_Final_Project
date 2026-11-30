@@ -1,0 +1,38 @@
+{
+ "holdout_random": {
+  "mean": 0.555,
+  "sd": 0.0,
+  "train": 0.9,
+  "gap": 0.345
+ },
+ "kfold": {
+  "mean": 0.636,
+  "sd": 0.024,
+  "train": 0.897,
+  "gap": 0.26
+ },
+ "stratified": {
+  "mean": 0.635,
+  "sd": 0.022,
+  "train": 0.898,
+  "gap": 0.263
+ },
+ "group_district": {
+  "mean": 0.64,
+  "sd": 0.029,
+  "train": 0.896,
+  "gap": 0.256
+ },
+ "group_year": {
+  "mean": 0.431,
+  "sd": 0.082,
+  "train": 0.896,
+  "gap": 0.465
+ },
+ "forward": {
+  "mean": 0.438,
+  "sd": 0.136,
+  "train": 0.9,
+  "gap": 0.462
+ }
+}

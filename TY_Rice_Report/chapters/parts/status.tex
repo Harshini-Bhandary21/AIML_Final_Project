@@ -1,0 +1,22 @@
+\begin{table}[H]\centering\small
+\caption{What is done and how it was checked}
+\begin{tabularx}{\textwidth}{l l X}\toprule
+\hd{Component} & \hd{Status} & \hd{Evidence / note}\\\midrule
+Data pipeline and panel & Done & 480 districts, 1990--2026, 127 columns; scripts in \texttt{pipeline/}\\
+Label (PMFBY-style) & Done & Checked by a test on every row\\
+Stage features and SPEI & Done & Live code reproduces the stored table (test)\\
+Leakage controls & Done & Reference years, fixed 1990--2004 normals, no late stage, forward-chaining tuning\\
+Six split strategies & Done & Compared in Chapters 5 and 6; forward chaining is the headline\\
+9 classifiers, 11 regressors & Done & Trained live; presets trained at start-up; NumPy-only versions in \texttt{from\_scratch/}\\
+Tuning (grid, random, Optuna) & Done & No gain on unseen years, reported as it is\\
+Evaluation on unseen years & Done & ROC, PR, calibration, intervals, McNemar, threshold study\\
+SHAP and advice in three languages & Done & Rule-based actions; reasons from SHAP\\
+What-if and national scenario & Done & Approximate for a moved sowing date\\
+Monitoring (health, metrics, PSI, fairness) & Done & Deploy page and \texttt{/metrics}\\
+Automated tests & Done & pytest, run on every push\\
+Deployment configuration & Done & Dockerfile, Render and Vercel files\\
+Persistent feedback storage & Not done & Stored in a temporary file, lost on restart\\
+Soil, pest and satellite data & Not done & Listed as future work\\
+Newer yields (2023 onward) & Not done & Not yet published\\\bottomrule
+\end{tabularx}
+\end{table}

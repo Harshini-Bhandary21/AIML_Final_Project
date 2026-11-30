@@ -1,0 +1,65 @@
+\chapter{Implementation}
+
+\section{Methodology}\label{sec:method}
+The work follows the usual machine learning workflow, and the application has one page for each step. We (1) collect yields, daily weather and district outlines and match them to one list of 480 districts; (2) label every district-season with the insurance rule; (3) build features: ten weather numbers for each of four growth stages, SPEI, z-scores, history, state and neighbour context, and interaction terms; (4) explore and prepare the data; (5) split the data forward in time and compare it with five other strategies; (6) train and tune 9 classifiers and 11 regressors and pick the final model on validation years only; (7) evaluate on years that played no part in any choice; (8) explain each prediction with SHAP and turn it into reasons, actions and money at risk; and (9) deploy and monitor the model in a web application.
+
+\section{Dataset and Features}\label{sec:data}
+\input{chapters/parts/data}
+
+\section{Data Preparation}\label{ch:prep}
+\input{chapters/parts/prep}
+
+\section{Splitting the Data and Cross-Validation}\label{ch:split}
+\input{chapters/parts/split}
+
+\section{Models and Training}\label{ch:models}
+\input{chapters/parts/models}
+
+\section{Explaining the Model and Giving Advice}\label{ch:explain}
+\input{chapters/parts/explain}
+
+\section{Modules and Tools}
+The code is divided into small modules with one job each (Table~\ref{tab:mod}). The tools are listed in Chapter~3, with scikit-learn \cite{sklearn} and FastAPI \cite{fastapi} as the main libraries.
+
+\begin{table}[H]\centering
+\caption{Main modules}\label{tab:mod}
+\begin{tabularx}{\textwidth}{l X}\toprule
+\hd{Module} & \hd{Job}\\\midrule
+\texttt{ml/config.py}, \texttt{ml/data.py} & Constants (failure limit, alert bands, stage dates) and data loading with the data dictionary\\
+\texttt{ml/features.py} & Rebuilds stage features, PET, SPEI and z-scores from the daily weather, whatever the sowing date, variety or weather change\\
+\texttt{ml/models.py}, \texttt{ml/train.py} & Registry of 20 models; training, tuning, class weights and SMOTE\\
+\texttt{from\_scratch/} & The same algorithms written with NumPy only, to show how each one works\\
+\texttt{ml/cv.py}, \texttt{ml/evaluate.py} & Six split strategies; metrics, curves, bootstrap intervals, cost-based threshold\\
+\texttt{ml/explain.py}, \texttt{ml/advisory.py} & TreeSHAP; risk band, expected loss, reasons and actions in three languages\\
+\texttt{ml/monitor.py}, \texttt{ml/prep.py}, \texttt{ml/stats.py} & Drift and fairness; cleaning lab, PCA and clusters; descriptive statistics\\
+\texttt{api/main.py}, \texttt{api/jobs.py}, \texttt{api/routers/} & Application set-up, rate limit, job queue and run store; routes\\
+\texttt{web/src/pages/}, \texttt{web/src/components/} & One file per page; chart, map, gauge and formula components\\
+\texttt{web/src/lib/} & Fetch helper, job runner with event stream, debounced data hook\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{From-Scratch Implementations}
+To show that each algorithm is understood and not only called from a library, the project also holds a package (\texttt{from\_scratch/}) that writes the models with NumPy only: linear, ridge, lasso, elastic net, logistic and polynomial regression, Naive Bayes, K-nearest neighbours, decision trees, Random Forest, Extra Trees, Gradient Boosting, SVM and stacking. On the real rice data (training up to 2015) the models that have no randomness (linear, KNN, Naive Bayes, single trees) match the library scores to three or four decimals. The random and boosted models come within about 0.009 PR-AUC or 0.15 RMSE of the library, because they use different random numbers. The SVM is an approximation (random Fourier features), and the from-scratch versions run 4 to 70 times slower.
+
+\section{Key Code Snippets}
+We show only the pieces that carry the main ideas. The full code is in the repository (Appendix~A).
+
+\begin{lstlisting}[language=Python,caption={Failure limit and alert bands}]
+FAIL_THRESHOLD = -20.0        # failure = yield 80% or less of reference
+AMBER, RED = 0.20, 0.40       # chosen on 2000-2004 validation years
+
+def band(p, amber=AMBER, red=RED):
+    return "Red" if p >= red else "Amber" if p >= amber else "Green"
+\end{lstlisting}
+
+Forward chaining itself is a loop over the years 2005 to 2022 that refits the forest on all earlier labelled years and predicts the next year only.
+
+\section{Testing}\label{sec:tests}
+The automated tests (pytest) check that forward-chaining folds never train on a later year than they test; that the cross-validation pool never contains the 2016--2022 years; that grouping by district leaves no district in both parts; that the label equals ``anomaly $\le -20\%$'' on every row; that the live feature code reproduces the stored table with default inputs; that the drought reference does not use the target year; and that the API returns the right status codes with a 95th percentile prediction time under 0.6~s. Six more tests (\texttt{tests/test\_from\_scratch.py}) compare the from-scratch models with the libraries on small synthetic data. The tests run on every push in GitHub Actions, together with the front-end build.
+
+\section{Training, Monitoring and Deployment}
+When the application starts, it trains a set of standard models in the background, so the comparison pages are already filled when you open them. At most two training jobs run together, each is limited to 90 seconds, and heavy requests are limited to 12 per minute for each address.
+
+For monitoring, \texttt{/health} and \texttt{/metrics} (Prometheus format) show requests, errors, median and 95th percentile latency and uptime. Drift is measured with the population stability index (PSI) of each feature for 2026 against the training years: 22 of the 68 features it can compute show a major shift, which is expected for a new season. The fairness audit compares recall and false alarms for each state and each irrigation group; on the forward-chaining predictions recall is about 59\% for irrigated districts and about 70\% for partly irrigated and rainfed ones. A feedback form stores only district, year and outcome.
+
+The Dockerfile has two stages: one builds the React app with Node, and a slim Python image installs the pinned packages, copies the code and data, and runs one Uvicorn worker as a normal user, with a health check. For real traffic the run store and feedback table should move to Redis and a database, and several copies of the server could run behind a load balancer.

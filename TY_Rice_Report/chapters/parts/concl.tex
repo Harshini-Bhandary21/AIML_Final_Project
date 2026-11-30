@@ -1,0 +1,18 @@
+\section{Conclusion}
+We built and tested a system that warns early about kharif rice failure for 480 Indian districts. It uses growth-stage weather, the district's own history, irrigation and its neighbours, and it needs nothing after 15 September.
+
+When tested on later years, the final Random Forest reached a ROC-AUC of 0.81 on 2005--2015 and 0.73 on the unseen years 2016--2022. In the unseen years it catches 47\% of failures at the Amber threshold, and about one alert in five is right. This is about twice as good as chance. It is useful for deciding where to look first, but not strong enough to decide anything alone.
+
+The findings that we think matter most are these. First, no single weather number predicts failure well, and where a district stands in its own history counts as much as the weather. Second, random splits flatter the model: the same forest scored 0.64 with K-Fold and only 0.44 when tested forward in time. Third, tuning and more complex models gave almost nothing, since the labels are noisy. Fourth, the exact size of a yield drop cannot be predicted, but the yes-or-no question can be answered better than chance.
+
+The work is packed in a web application that shows the map, gives reasons and actions in three languages, estimates the money at risk, and lets anyone repeat the workflow. It also reports its own drift and fairness.
+
+\section{Future Work}
+\begin{itemize}
+\item Retrain each year when new district yields come out.
+\item Add satellite vegetation indices, soil data and flood data.
+\item Give a range, not only a single number, for example with conformal prediction.
+\item Calibrate the chances separately for each state or irrigation band.
+\item Keep the stored runs and the feedback in a proper database, and try the app on several servers.
+\item Test the advice with extension workers and farmers and change the wording from their answers.
+\end{itemize}

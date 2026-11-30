@@ -1,0 +1,13 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+Rice is the main food crop of India, and the kharif crop depends on the monsoon. When rain stops for too long or the weather turns very hot at the wrong time, the yield of a whole district can fall sharply. Yet district yields are published only after a long delay, so officers cannot see a bad season coming.
+
+This project builds an early warning system for such seasons. For every district it uses the weather of four growth stages, the past record of the district, its irrigated share and the state of its neighbours. By 15 September it gives the chance that the rice yield will end up more than 20\% below its reference value. This is the same limit that the national crop insurance scheme uses.
+
+The data covers 480 districts in 20 states from 1990 to 2026. Of the 10,774 district-seasons with a known yield, 1,479 (13.7\%) were failures. We compared 9 classifiers and 11 regressors, six ways of splitting the data and three tuning methods. The final model is a Random Forest with 79 inputs. We tested it only on years that come after its training years. On 2005 to 2015 it reached a ROC-AUC of 0.81. On the newest years, 2016 to 2022, it reached 0.73 and caught 47\% of the failures at the Amber threshold. We report this drop openly.
+
+The model runs inside a web application. The application shows a risk map, explains each warning in English, Hindi and Marathi, suggests simple actions, estimates the money at risk and lets a user try what-if weather. It also checks its own drift and fairness.
+
+\bigskip
+\noindent\textbf{Keywords:} crop failure, rice, early warning, Random Forest, SPEI drought index, forward-in-time validation
+\clearpage

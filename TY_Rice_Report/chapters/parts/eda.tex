@@ -1,0 +1,30 @@
+\subsection{How Often Does a Season Fail?}
+Failures are the minority. Figure~\ref{fig:target}(a) shows that 86.3\% of district-seasons are normal. A model that always said ``no failure'' would be right 86\% of the time and would still be useless, so we do not use plain accuracy as the main score. We use PR-AUC, recall and the confusion matrix instead. Figure~\ref{fig:target}(b) shows the yield change itself. Most seasons sit close to zero, and a long thin tail on the left holds the failures.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.86\textwidth]{eda_target.png}
+\caption{Classes and the distribution of the yield change}\label{fig:target}
+\end{figure}
+
+\subsection{Failures Come in Waves and Depend on Place}
+Figure~\ref{fig:ys}(a) shows that the share of failed districts is far from steady. In 2002, a national drought year, nearly 40\% of the districts failed; in 2014 only 4\% did. By decade, the failure share was 10.9\% in the 1990s, 19.7\% in the 2000s, 11.3\% in the 2010s and 7.0\% in 2020--2022. Neighbouring districts share the same weather, so they fail together. If years are mixed at random, rows from a bad year land in both the training and the test part, and the score looks better than it is.
+
+Figure~\ref{fig:ys}(b) shows large differences between states. Jharkhand (28.5\%), Madhya Pradesh (26.1\%) and Bihar (26.0\%) fail most often. Punjab (1.0\%), Kerala (1.5\%) and West Bengal (2.1\%) rarely fail. One model has to work across all these climates.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{fail_year_state.png}
+\caption{Share of failed districts (a) by year (red: above 25\%) and (b) by state (states with at least 100 labelled seasons)}\label{fig:ys}
+\end{figure}
+
+\subsection{One Weather Number Is Not Enough}
+Figure~\ref{fig:corr} shows how strongly each single input is linked with the yield change. All the links are weak. The strongest weather link is the cumulative SPEI up to mid-September ($r=0.13$), then rain in the mid stage ($r=0.11$) and the number of rainy days ($r=0.11$). A long mid-stage dry spell is linked with lower yield ($r=-0.08$). The strongest link of all is the district's own last-year change ($r=0.19$): a district that did badly last year tends to recover.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.6\textwidth]{corr.png}
+\caption{Correlation of single inputs with the yield change}\label{fig:corr}
+\end{figure}
+
+So failure does not come from one bad number. A long dry spell does the most harm where little land is irrigated, and heat adds to a crop that is already stressed. This is why we use models that can combine many inputs, such as tree ensembles.
+
+\subsection{Redundancy and Clusters}
+The 27 stage features overlap a lot: 8 principal components hold 90\% of their variance. Failed and normal seasons overlap heavily in the first two components, so a straight line cannot separate them. For districts, we clustered six climate numbers from 1990--2004 with K-means, Ward clustering and DBSCAN. The silhouette score is highest at three clusters (0.36), and these three zones are given to the model as an input. No yield was used to make them.

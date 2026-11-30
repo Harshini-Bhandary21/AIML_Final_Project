@@ -1,0 +1,61 @@
+\chapter{Requirement Analysis}
+
+\section{Functional Requirements}
+\begin{table}[H]\centering
+\caption{Functional requirements}\label{tab:fr}
+\begin{tabularx}{\textwidth}{l X}\toprule
+\hd{ID} & \hd{The system shall \ldots}\\\midrule
+FR1 & show the data sources, a data dictionary and descriptive statistics for any chosen columns\\
+FR2 & draw histograms, box plots, scatter plots, correlation maps, time series and district maps, with a CSV export for BI tools\\
+FR3 & let the user switch cleaning steps and run PCA and clustering\\
+FR4 & compare six ways of splitting the data on the same rows\\
+FR5 & train and compare classifiers and regressors with three kinds of tuning, and stream the progress\\
+FR6 & evaluate any trained model on unseen years with a threshold slider, curves, intervals and explanations\\
+FR7 & score a chosen district and season, and show the risk band, reasons, actions and money at risk in English, Hindi or Marathi\\
+FR8 & let the user change sowing date, variety, irrigation and weather, and score again\\
+FR9 & show a national risk map and a national what-if scenario\\
+FR10 & score a CSV file of districts and collect a simple outcome report from users\\
+FR11 & show health, request statistics, data drift and fairness of the model\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Non-Functional Requirements}
+\begin{table}[H]\centering
+\caption{Non-functional requirements}\label{tab:nfr}
+\begin{tabularx}{\textwidth}{l l X}\toprule
+\hd{ID} & \hd{Quality} & \hd{Requirement}\\\midrule
+NFR1 & Speed & A prediction must answer in well under one second (the automated test checks the 95th percentile against 0.6~s)\\
+NFR2 & Fair load & Training jobs are queued, limited to 90 seconds and two at a time; heavy requests are rate limited\\
+NFR3 & Honesty & Every reported score must come from data later than the training data\\
+NFR4 & Privacy & The system must not collect names, phone numbers or e-mail addresses\\
+NFR5 & Usability & Plain wording, advice in three languages, dark mode and pages that work on a phone\\
+NFR6 & Reliability & Health check, error counts and automated tests on every code push\\
+NFR7 & Portability and cost & One Docker image runs the API and the front end, on free data and free hosting tiers\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Data, Hardware and Software Requirements}
+The system needs district rice yields \cite{icrisat,apy}, daily rain and temperature on a grid \cite{imd}, and district and state outlines \cite{geob} (Section~\ref{sec:data}). The raw weather files take about 1~GB, so they are processed once on a development machine. The application itself ships with about 31~MB of prepared files.
+
+\begin{table}[H]\centering
+\caption{Hardware and software requirements}
+\begin{tabularx}{\textwidth}{l X}\toprule
+\hd{Item} & \hd{Requirement}\\\midrule
+Development machine & Any modern laptop with 4 or more cores; 8~GB of memory recommended (16~GB to rebuild the data); a few GB of free disk\\
+Server & 2 virtual CPUs (the code uses two worker threads) and memory for the data and up to 60 trained models\\
+Operating system & Windows, Linux or macOS for development; a Linux container for the server\\
+Back end & Python 3.13 with FastAPI, Uvicorn, pandas, NumPy, SciPy, scikit-learn \cite{sklearn}, imbalanced-learn, Optuna, SHAP, joblib and pyarrow (versions pinned in \texttt{requirements.lock})\\
+Front end & TypeScript with React 19, React Router, Tailwind CSS, ECharts, KaTeX and Vite\\
+Tools & Node.js 22, Docker, Git and GitHub, pytest and GitHub Actions\\
+Browser & Any current browser\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Feasibility Study}
+\textbf{Technical.} All parts use mature, open-source tools. A Random Forest with 79 inputs on about 10,000 rows trains in seconds, and the daily weather for 37 seasons fits in a 14~MB file, so a normal laptop and a free server are enough.
+
+\textbf{Economic.} The data and the tools are free, and the hosting uses free tiers of Render and Vercel. The only cost is the time of the team. A free server sleeps when idle, so a small scheduled request keeps it awake before a demo.
+
+\textbf{Operational.} The users are field officers, insurers and students. The pages follow the order of the machine learning workflow, show a short explanation next to each result and give advice in plain words, so no training is needed.
+
+\textbf{Legal and ethical.} Yield data is open government data, the outlines are under the ODbL licence, and the weather data follows the terms of the India Meteorological Department. We collect no personal data, and the system gives advice only.

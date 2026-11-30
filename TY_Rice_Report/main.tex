@@ -1,0 +1,108 @@
+% Project report in the college format: A4, Times, 12 pt, justified, 1.5 spacing,
+% margins left 1.5 in / others 1 in, IEEE citations, Roman then Arabic page numbers.
+% mathptmx gives a Times-compatible face with pdflatex.
+% If the college insists on the exact "Times New Roman" file, compile with XeLaTeX and replace the
+% mathptmx and fontenc lines by:   \usepackage{fontspec}\setmainfont{Times New Roman}
+\documentclass[12pt,a4paper]{report}
+\usepackage[a4paper,left=1.5in,right=1in,top=1in,bottom=1in,headheight=14pt,headsep=0.25in,footskip=0.4in]{geometry}
+\usepackage{mathptmx}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx,float,caption,booktabs,array,tabularx,longtable,multirow}
+\usepackage{xcolor,colortbl,enumitem,titlesec,fancyhdr,setspace,etoolbox,chngcntr,listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds}
+\usepackage[hidelinks,colorlinks=true,linkcolor=black,urlcolor=blue!50!black,citecolor=black]{hyperref}
+\usepackage{microtype}
+\hypersetup{pdfauthor={Parth, Harshini and Dhruv},pdftitle={},pdfsubject={},pdfkeywords={},pdfcreator={}}
+\graphicspath{{figures/}{screens/}}
+\setlength{\parskip}{3pt}
+\sloppy
+
+% ---------- fill these in once (cover, certificate and declaration use them) ----------
+\newcommand{\ProjectTitle}{Rice Crop-Failure Early Warning}
+\newcommand{\ProjectSubtitle}{A Machine Learning System that Warns of Kharif Rice Failure in Indian Districts}
+\newcommand{\DeptName}{Department of Computer Engineering}
+\newcommand{\GuideName}{Dr.\ Sunita Barve}
+\newcommand{\AcademicYear}{\underline{\hspace{3.5cm}}}
+\newcommand{\SubmitDate}{\underline{\hspace{3.5cm}}}
+\newcommand{\HODName}{Dr.\ Pramod Ganjewar}
+\newcommand{\PRNa}{202401040151}
+\newcommand{\PRNb}{202401040210}
+\newcommand{\PRNc}{202401040200}
+\newcommand{\NameA}{Harshini Ramdas Bhandary}
+\newcommand{\NameB}{Parth Nandkishor Shingane}
+\newcommand{\NameC}{Dhruv Prafull Bompilwar}
+\newcommand{\GitHubURL}{https://github.com/Harshini-Bhandary21/AIML\_Final\_Project}
+
+% ---------- headings: chapter 16 pt bold caps centred; section 14 pt bold; subsection 12 pt bold ----------
+\titleformat{\chapter}[display]{\normalfont\bfseries\centering\fontsize{16}{20}\selectfont}{\MakeUppercase{\chaptertitlename}\ \thechapter}{6pt}{\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{0pt}{14pt}
+\titleformat{\section}{\normalfont\fontsize{14}{17}\bfseries}{\thesection}{0.7em}{}
+\titlespacing*{\section}{0pt}{12pt}{4pt}
+\titleformat{\subsection}{\normalfont\fontsize{12}{15}\bfseries}{\thesubsection}{0.7em}{}
+\titlespacing*{\subsection}{0pt}{9pt}{3pt}
+\titleformat{\subsubsection}{\normalfont\fontsize{12}{15}\bfseries}{\thesubsubsection}{0.7em}{}
+
+% ---------- header: project title right, 10 pt; footer: department left 10 pt, page number centre ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[R]{\fontsize{10}{12}\selectfont\ProjectTitle}
+\fancyfoot[L]{\fontsize{10}{12}\selectfont Dept.\ of Computer Engineering, MITAOE}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}%
+  \fancyhead[R]{\fontsize{10}{12}\selectfont\ProjectTitle}%
+  \fancyfoot[L]{\fontsize{10}{12}\selectfont Dept.\ of Computer Engineering, MITAOE}%
+  \fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0.4pt}}
+
+% ---------- spacing: 1.5 for text, 1.0 for tables, captions, listings and references ----------
+\onehalfspacing
+\AtBeginEnvironment{table}{\singlespacing\small}
+\AtBeginEnvironment{figure}{\singlespacing}
+\AtBeginEnvironment{longtable}{\singlespacing\small}
+\AtBeginEnvironment{thebibliography}{\singlespacing}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\captionsetup[table]{position=above}
+\captionsetup[figure]{position=below}
+
+\counterwithin{lstlisting}{chapter}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,numbers=left,numberstyle=\tiny,xleftmargin=1.6em,
+  captionpos=b,aboveskip=6pt,belowskip=6pt,showstringspaces=false,columns=fullflexible,keepspaces=true}
+\AtBeginEnvironment{lstlisting}{\singlespacing}
+
+% table headers: bold only, no colour in any table
+\newcommand{\hd}[1]{\textbf{#1}}
+% screenshot: shows the picture if it exists in screens/, else a clear placeholder box
+\newcommand{\shot}[4]{\begin{figure}[H]\centering
+ \IfFileExists{screens/#1}{\includegraphics[width=#4\textwidth]{screens/#1}}{\fbox{\parbox{0.8\textwidth}{\centering\vspace{2.5cm}[Screenshot \texttt{#1} to be added]\vspace{2.5cm}}}}
+ \caption{#2}\label{#3}\end{figure}}
+
+\begin{document}
+% ----- preliminary pages -----
+\input{chapters/p0_cover}
+\pagenumbering{roman}
+\input{chapters/p1_inner}
+\input{chapters/p2_certificate}
+\input{chapters/p3_ack}
+\input{chapters/p4_abstract}
+\singlespacing
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage\listoffigures
+\clearpage\listoftables
+\onehalfspacing
+\input{chapters/p5_abbrev}
+% ----- main matter -----
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/c1_intro}
+\input{chapters/c2_survey}
+\input{chapters/c3_req}
+\input{chapters/c4_design}
+\input{chapters/c5_impl}
+\input{chapters/c6_results}
+\input{chapters/c7_conclusion}
+\input{chapters/refs}
+\appendix
+\input{chapters/appendices}
+\end{document}

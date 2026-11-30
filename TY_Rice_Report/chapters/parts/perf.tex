@@ -1,0 +1,39 @@
+\subsection{Main Scores}
+Table~\ref{tab:main} gives the scores of the final Random Forest on the two sets of years. Both come from forward chaining, so the model never saw the year it was tested on.
+
+\begin{table}[H]\centering
+\caption{Random Forest scores on later years}\label{tab:main}
+\begin{tabular}{lrr}\toprule
+\hd{Measure} & \hd{Dev years 2005--2015} & \hd{Unseen years 2016--2022}\\\midrule
+Rows tested & 4,472 & 2,948\\
+Share of failures (chance level) & 13.9\% & 9.7\%\\
+ROC-AUC & 0.812 & 0.728\\
+PR-AUC & 0.446 & 0.205\\
+Failures caught at alert $\ge 0.20$ (recall) & 78\% & 47\%\\
+Alerts that were right (precision) & 29\% & 21\%\\
+Districts flagged & 37\% & 21.5\%\\\bottomrule
+\end{tabular}
+\end{table}
+
+The ROC-AUC on the unseen years has a 95\% bootstrap interval of 0.70 to 0.76, and PR-AUC is about twice the chance level in both periods. So the model has real skill, but it is far from perfect. The ROC and precision-recall curves for the unseen years are shown in Figure~\ref{fig:s-eval}.
+
+\subsection{Why Are the Newer Years Worse?}\label{sec:why}
+We do not know for sure. The likely reasons, none of them proven, are that 2016--2022 is a different era (more irrigation, new varieties and policies), that failures are rarer (9.7\% against 13.9\%) so any score is harder to earn, and that the yields come from another source (DES instead of ICRISAT). We did not tune anything on the newer years, and we report the drop as a limit of the model.
+
+\subsection{Comparison of Models}
+Figure~\ref{fig:cv}(b) shows seven classifiers trained on years up to 2015 and tested on 2016--2022 with default settings. Random Forest (0.212) and Gradient Boosting (0.211) are almost tied at the top. Extra Trees (0.202) and logistic regression (0.199) are not far behind, K-nearest neighbours (0.183) and the single decision tree (0.169) fall back, and Naive Bayes is the weakest (0.128), since it treats inputs as unrelated, which is far from true for weather numbers that come from the same storm or dry spell.
+
+We compared the deployed Random Forest with Gradient Boosting on the unseen years. The difference in PR-AUC is $-0.007$ to $+0.018$ (95\% interval), so it could be zero, and at the 0.20 threshold the two make equally many correct decisions (McNemar test, $p=0.86$). We keep the Random Forest, because it was chosen on the older validation years and swapping it now would let the test years steer the choice.
+
+\subsection{Regression Does Not Work Well}
+When we try to predict how big the yield change will be, the $R^2$ on unseen years is between $-0.13$ for plain linear regression and $+0.02$ for a Random Forest. Seven of the eight regressors we trained are below zero, which means they do worse than simply predicting the average. The size of the shock cannot be predicted from weather and history. A district that fails because of a pest, a flood or a market problem looks the same to the model as one that does not. The yes-or-no question is easier, and it is the one people need to act on, so the system is built around classification.
+
+\subsection{Alert Threshold and Calibration}
+The model gives a chance between 0 and 1. We turn it into three bands: Green below 0.20, Amber from 0.20 to 0.40 and Red from 0.40 up, set on the 2000--2004 validation years. Figure~\ref{fig:thr}(a) shows the trade-off on unseen years. At 0.20 the model catches 47\% of failures and flags about one district in five. At 0.40 it catches only 14\% but flags just 5\%. The application lets the user say how much worse a miss is than a false alarm. If a miss costs five times a false alarm, the cheapest threshold on the 2005--2022 backtest is about 0.22.
+
+Figure~\ref{fig:thr}(b) compares the predicted chance with how often a failure really happened. In both periods the points lie below the diagonal, so the predicted chance is a little too high: the average is 0.20 in 2005--2015 while 14\% of seasons failed, and 0.13 in 2016--2022 against 10\%. The model ranks districts well, but its numbers should be read as a risk score, not as an exact probability.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\textwidth]{thr_cal.png}
+\caption{(a) What happens on unseen years as the alert threshold moves (dotted lines: 0.20 and 0.40). (b) Predicted chance against actual share of failures}\label{fig:thr}
+\end{figure}

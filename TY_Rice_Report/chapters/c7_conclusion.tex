@@ -1,0 +1,29 @@
+\chapter{Conclusion and Future Scope}
+
+\section{Summary of Work}
+We built and tested a system that warns early about kharif rice failure for 480 Indian districts. It uses growth-stage weather, the district's own history, irrigation and its neighbours, and it needs nothing after 15 September. When tested on later years, the final Random Forest reached a ROC-AUC of 0.81 on 2005--2015 and 0.73 on the unseen years 2016--2022. In the unseen years it catches 47\% of failures at the Amber threshold, and about one alert in five is right. This is about twice as good as chance: useful for deciding where to look first, but not strong enough to decide anything alone.
+
+The findings that matter most are these. First, no single weather number predicts failure well, and where a district stands in its own history counts as much as the weather. Second, random splits flatter the model: the same forest scored 0.64 with K-Fold and only 0.44 when tested forward in time. Third, tuning and more complex models gave almost nothing, since the labels are noisy. Fourth, how big a yield drop will be cannot be predicted, but the yes-or-no question can be answered better than chance. The work is packed in a web application that shows the map, gives reasons and actions in three languages, estimates the money at risk and answers a normal prediction in about a third of a second.
+
+\section{Objectives Achieved}
+\begin{table}[H]\centering
+\caption{Objectives and how they were met}\label{tab:obj}
+\begin{tabularx}{\textwidth}{c X l}\toprule
+\hd{No.} & \hd{Objective} & \hd{Status and where}\\\midrule
+1 & Clean table with an insurance-rule label & Achieved: Section~\ref{sec:data}\\
+2 & Statistics and charts with readings & Achieved: Section~\ref{sec:eda}\\
+3 & Preparation without leakage & Achieved: Section~\ref{ch:prep}\\
+4 & Compare splitting strategies & Achieved: Section~\ref{ch:split}\\
+5 & Train and compare 9 classifiers and 11 regressors & Achieved: Section~\ref{ch:models}\\
+6 & Test on unseen years with several metrics & Achieved: Section~\ref{sec:perf}\\
+7 & Explain predictions and turn them into advice & Achieved: Section~\ref{ch:explain}\\
+8 & Web application with monitoring, limits and ethics & Achieved: Chapters~4 to 6, Section~\ref{sec:limits}\\\bottomrule
+\end{tabularx}
+\end{table}
+Not done: persistent storage for user feedback (it is kept in a temporary file), and soil, pest and satellite data. Newer yields (2023 onward) are not yet published.
+
+\section{Limitations and Ethics}\label{sec:limits}
+\input{chapters/parts/limits}
+
+\section{Future Scope}
+We would retrain each year when new district yields come out; add satellite vegetation indices, soil data and flood data; give a range and not only a single number, for example with conformal prediction; calibrate the chances separately for each state or irrigation band; keep the stored runs and the feedback in a proper database and try the app on several servers; and test the advice with extension workers and farmers and change the wording from their answers.

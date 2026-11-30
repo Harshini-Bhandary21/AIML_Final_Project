@@ -1,0 +1,23 @@
+\subsection{What the Model Looks At}
+Figure~\ref{fig:imp} shows the features that the final forest uses most. The list is led by state-level and history features: the state's rain and drought signal for the season, the state's failure rate in earlier years, how much the district's yield usually swings and the district's own failure history. This fits the findings in Section~\ref{sec:eda}: one weather number is a weak signal, while where and how often a district has failed before says a lot about how fragile it is.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.6\textwidth]{importance.png}
+\caption{The twelve most used features of the final Random Forest}\label{fig:imp}
+\end{figure}
+
+\subsection{SHAP and Advice}
+SHAP shares the model's answer among the inputs, so that each input gets a push up or down \cite{shap}. For trees it is exact. The Predict page shows these pushes as a bar chart. A chance of 0.31 means little to a field officer, so we add three things.
+
+\paragraph{Reasons.} We take the biggest SHAP pushes that raise the risk and turn them into sentences, such as ``16 days without rain when the crop flowers'' or ``Only 35\% of the area is irrigated''. Only features that we can word and translate correctly are shown.
+
+\paragraph{Actions.} The advice follows set rules that a person wrote. The model has no say in it. For example, a long dry spell or a drought value of SPEI $\le -1$ gives ``give extra water when the crop flowers''; six or more very hot days give advice on evening irrigation; a chance above 0.20 adds a field visit. The last line always reminds the farmer to check the PMFBY insurance and to report a loss within 72 hours. All texts exist in English, Hindi and Marathi.
+
+\paragraph{Money at risk.} If the user gives the area and a price, we estimate
+\[
+\text{expected loss}= P(\text{failure})\times \text{typical drop}\times \text{reference yield}\times \text{area}\times \text{price}.
+\]
+The typical drop comes from the second forest. The default price is the minimum support price for common paddy (Rs 2,369 per quintal for 2025--26), and the user can change it.
+
+\subsection{What-If Scenarios}
+The user can move the sowing date, choose a short or long variety, change irrigation, or change the weather (rain up or down by a percentage, warming, a chosen dry spell or number of hot days). The server rebuilds the four stages from the daily weather and scores again. Changing the sowing date or the variety shifts the stages, but the model was trained on fixed calendar dates, so the app marks such answers as rough. A national scenario page re-scores every district for a rain change of $\pm 50\%$ and warming of up to $4^\circ$C. It is a what-if tool, not a forecast.

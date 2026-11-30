@@ -1,0 +1,18 @@
+How we split the data decides whether the score is honest. On the same rows (years up to 2015) and with one Random Forest, we tried six ways of splitting: a random 80/20 hold-out; K-Fold with five shuffled folds; stratified K-Fold (equal failure share in each fold); group K-Fold by district (a district never sits on both sides); group K-Fold by year (all rows of a year stay together); and forward chaining (learn from earlier years, then test on a later block).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.9\textwidth]{cv_ladder.png}
+\caption{(a) PR-AUC of the same Random Forest under six splitting methods. (b) PR-AUC of seven classifiers trained up to 2015 and tested on 2016--2022}\label{fig:cv}
+\end{figure}
+
+\subsection{What the Comparison Shows}
+Figure~\ref{fig:cv}(a) gives the answer in one picture. The four strategies that mix years score about 0.56 to 0.64. The two that keep time apart score 0.43 and 0.44. The random splits look much better, but that is false comfort. Two rows from one year come from the same monsoon, so they look alike, and two rows from one district come from the same past. A random split puts near-copies on both sides, so the model seems to predict well when it has only seen the answer in disguise. Grouping by district does not lower the score (0.640 against 0.636 for K-Fold), so it is the shared year and weather that leak, not the district identity. We therefore trust only the two time-based splits.
+
+\subsection{The Protocol We Use}
+\begin{itemize}
+\item \textbf{Development years 2005--2015:} for each year $t$ we train on all labelled years before $t$ and test on year $t$ (forward chaining).
+\item \textbf{Unseen holdout 2016--2022:} nothing about these years shaped our choice of features, model or threshold.
+\item \textbf{Tuning:} only inside the training years, again with forward chaining.
+\item \textbf{Alert thresholds:} set on the 2000--2004 years, before we looked at any test year.
+\end{itemize}
+The final deployed model is trained on all labelled years up to 2022.

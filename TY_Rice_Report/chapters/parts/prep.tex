@@ -1,0 +1,18 @@
+\subsection{Labelled Rows and Missing Values}
+Rows from 2023 to 2026 and some district gaps have no published yield. The model has nothing to learn from, or to be checked against, in these rows, so we leave them out of training. This leaves 10,774 rows.
+
+Many models stop with an error when a cell is empty, so missing values must be filled. We tested three fillers with a fair check: we hid 5\% of the known values, filled them back and measured the error in standard-deviation units. The median of the column gave 1.06, K-nearest neighbours 0.81, and the iterative filler (which predicts each column from the others) 0.40, the best. In the modelling pipeline we still use the simple median filler, because it is fast and it is learned on the training years only, which keeps the test years clean.
+
+\subsection{Capping and Scaling}
+The application can also drop columns with too many empty cells (default above 40\%), cap the extreme 1\% on each side and scale the columns. These steps matter for distance-based and gradient-based models (KNN, SVM, logistic and polynomial regression). Trees do not need them, so the final Random Forest is trained without scaling.
+
+\subsection{Avoiding Leakage}
+Leakage happens when facts from the test years find their way into the model. We took these precautions:
+\begin{itemize}
+\item the reference yield, history features and state failure rates use earlier years only;
+\item SPEI and the z-scores use a fixed 1990--2004 reference, and district zones use climate only;
+\item the late stage (after 15 September) is left out;
+\item tuning uses only years inside the training period;
+\item class weights or SMOTE (which adds made-up failure rows), when chosen, are applied to training rows only.
+\end{itemize}
+Automated tests check the splits (Section~\ref{sec:tests}).
