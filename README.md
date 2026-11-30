@@ -26,12 +26,12 @@ in India from growth-stage weather stress, with every ML workflow stage (A → I
 api/        FastAPI app: routes, job queue, middleware
 ml/         model code shared by the API and the notebook (features, CV, training, evaluation, graphs)
 web/        React front end
-data/       small files the app ships with (about 31 MB)
+data/       small files the app ships with (data/tables = rice CSV extracts)
 pipeline/   data collection and feature building (scripts only)
 scripts/    one-off build scripts (data export, notebook)
 notebooks/  Colab notebook, stages A to I
 tests/      leakage, feature and API tests
-deliverables/  viva notes
+docs/        viva notes, proposal and research-paper PDFs
 ```
 
 ## Pages = rubric

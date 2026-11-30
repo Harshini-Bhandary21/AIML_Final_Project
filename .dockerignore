@@ -6,7 +6,7 @@ data/_extract.log
 __pycache__
 *.pyc
 tests
-deliverables
+docs
 notebooks
 scripts
 .github

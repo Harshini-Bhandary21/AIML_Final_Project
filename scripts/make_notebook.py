@@ -331,7 +331,7 @@ pd.DataFrame(dr["items"][:8])[["feature", "psi", "status"]].round(3)
 # ------------------------------------------------------------------------------------------------ I
 md(r"""
 ## I. Presentation and viva
-The live app (`{{APP_URL}}`) walks through A → I; slides, poster and article are in `deliverables/`. Likely viva questions and short answers are in `deliverables/VIVA_NOTES.md`.
+The live app (`{{APP_URL}}`) walks through A → I; reports and project papers are in `docs/`. Likely viva questions and short answers are in `docs/VIVA_NOTES.md`.
 
 **One-sentence story.** *Weather stress at four growth stages, plus a district's own history and irrigation, predicts rice crop failure months before yields are published — validated honestly on years the model has never seen, with the weaknesses reported rather than hidden.*
 """)

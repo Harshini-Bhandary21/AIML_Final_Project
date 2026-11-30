@@ -5,7 +5,7 @@ node_modules/
 web/dist/
 data/_cache/
 data/_extract.log
-deliverables/screens/
+docs/screens/
 .DS_Store
 # pipeline: commit the code, not the data
 pipeline/.venv/

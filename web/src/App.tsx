@@ -159,6 +159,7 @@ export default function App() {
               <Route path="/deploy" element={<Deploy />} /><Route path="/about" element={<About />} /><Route path="*" element={<Home />} />
             </Routes></Boundary><StepNav path={loc.pathname === '/train' ? '/classification' : loc.pathname} /></div>
           </Suspense>
+          <footer className="mt-10 border-t border-rule pt-4 text-center text-[12.5px] text-muted">Made by Harshini Bhandary (202401040151) · Parth Shingane (202401040210) · Dhruv Bompilwar (202401040200) · MIT Academy of Engineering</footer>
         </main>
       </div>
       {pal && <Palette onClose={() => setPal(false)} go={(p) => { nav(p); setPal(false) }} />}
